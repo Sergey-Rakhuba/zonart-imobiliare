@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ro" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Administrare — ZONART IMOBILIARE</title>
+<meta name="description" content="ZONART IMOBILIARE — agenție imobiliară în Chișinău. Proprietăți premium: vânzare, chirie, construcții noi.">
+<meta name="theme-color" content="#17181b">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css">
+<meta name="robots" content="noindex">
+<script type="module" src="/js/pages/admin.js"></script>
+</head>
+<body data-page="admin">
+<script src="/js/boot.js"></script>
+<a class="skip-link" href="#main">↓ ZONART</a>
+<header id="site-header" class="site-header"></header>
+<div class="layout">
+<aside id="site-nav" class="site-nav"></aside>
+<main id="main" class="site-main" tabindex="-1">
+<div class="container" style="max-width:1400px">
+  <div class="page-head"><h1 data-i18n="adm.title"></h1></div>
+  <div id="adm-root">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="users" aria-controls="p-users" data-i18n="adm.users"></button>
+      <button class="tab" role="tab" data-tab="texts" aria-controls="p-texts" data-i18n="adm.texts"></button>
+      <button class="tab" role="tab" data-tab="slides" aria-controls="p-slides" data-i18n="adm.slides"></button>
+      <button class="tab" role="tab" data-tab="contacts" aria-controls="p-contacts" data-i18n="adm.contacts"></button>
+      <button class="tab" role="tab" data-tab="db" aria-controls="p-db" data-i18n="adm.db"></button>
+    </div>
+    <section class="tab-panel" role="tabpanel" id="p-users" hidden></section>
+    <section class="tab-panel" role="tabpanel" id="p-texts" hidden></section>
+    <section class="tab-panel" role="tabpanel" id="p-slides" hidden></section>
+    <section class="tab-panel" role="tabpanel" id="p-contacts" hidden></section>
+    <section class="tab-panel" role="tabpanel" id="p-db" hidden></section>
+  </div>
+</div>
+<div class="container"><footer id="site-footer"></footer></div>
+</main>
+</div>
+</body>
+</html>

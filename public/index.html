@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ro" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ZONART IMOBILIARE — Proprietăți Premium</title>
+<meta name="description" content="ZONART IMOBILIARE — agenție imobiliară în Chișinău. Proprietăți premium: vânzare, chirie, construcții noi.">
+<meta name="theme-color" content="#17181b">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css">
+<script type="module" src="/js/pages/home.js"></script>
+</head>
+<body data-page="home">
+<script src="/js/boot.js"></script>
+<a class="skip-link" href="#main">↓ ZONART</a>
+<header id="site-header" class="site-header"></header>
+<div class="layout">
+<aside id="site-nav" class="site-nav"></aside>
+<main id="main" class="site-main is-flush" tabindex="-1">
+<section class="hero" id="hero" aria-roledescription="carousel" aria-label="ZONART">
+  <div class="hero-track" id="hero-track"></div>
+  <div class="hero-ui">
+    <span class="hero-count" id="hero-count" aria-hidden="true"></span>
+    <div class="hero-dots" id="hero-dots" role="group"></div>
+    <button class="hero-arrow" type="button" id="hero-prev" data-i18n-attr="aria-label:slider.prev"></button>
+    <button class="hero-arrow" type="button" id="hero-next" data-i18n-attr="aria-label:slider.next"></button>
+  </div>
+  <svg class="hero-arc" viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="arcGold" x1="0" x2="1"><stop offset="0" stop-color="#9b7637" stop-opacity="0"/><stop offset=".5" stop-color="#e6c77f"/><stop offset="1" stop-color="#9b7637" stop-opacity="0"/></linearGradient></defs>
+    <path class="arc-fill" d="M0 120 L0 104 Q 500 18 1000 104 L1000 120 Z"/>
+    <path class="arc-line" d="M0 104 Q 500 18 1000 104"/>
+  </svg>
+</section>
+<div class="container" style="padding: 0 clamp(16px, 3.2vw, 48px)">
+  <section class="home-intro">
+    <div class="reveal"><h1 id="intro-title"></h1><p id="intro-body"></p></div>
+    <form class="quick-search reveal" style="--d:120ms" action="/catalog.html" method="get" id="quick-search">
+      <div class="field"><label for="qs-deal" data-i18n="cat.deal"></label><select class="select" id="qs-deal" name="deal"></select></div>
+      <div class="field"><label for="qs-type" data-i18n="cat.type"></label><select class="select" id="qs-type" name="type"></select></div>
+      <div class="field"><label for="qs-max" data-i18n="cat.price_max"></label><input class="input" id="qs-max" name="price_max" type="number" min="0" step="1000" inputmode="numeric"></div>
+      <button class="btn" type="submit" data-i18n="cat.apply"></button>
+    </form>
+  </section>
+  <section class="section">
+    <div class="section-head"><h2 class="reveal" data-i18n="home.featured"></h2><a class="btn btn--ghost btn--sm" href="/catalog.html" data-i18n="home.all"></a></div>
+    <div class="cards" id="featured"></div>
+  </section>
+  <section class="section">
+    <h2 class="reveal" data-i18n="home.why"></h2>
+    <div class="why">
+      <div class="reveal"><h3 data-i18n="home.why1t"></h3><p data-i18n="home.why1"></p></div>
+      <div class="reveal" style="--d:120ms"><h3 data-i18n="home.why2t"></h3><p data-i18n="home.why2"></p></div>
+      <div class="reveal" style="--d:240ms"><h3 data-i18n="home.why3t"></h3><p data-i18n="home.why3"></p></div>
+    </div>
+  </section>
+</div>
+<div class="container"><footer id="site-footer"></footer></div>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ro" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Catalog — ZONART IMOBILIARE</title>
+<meta name="description" content="ZONART IMOBILIARE — agenție imobiliară în Chișinău. Proprietăți premium: vânzare, chirie, construcții noi.">
+<meta name="theme-color" content="#17181b">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css">
+<script type="module" src="/js/pages/catalog.js"></script>
+</head>
+<body data-page="catalog">
+<script src="/js/boot.js"></script>
+<a class="skip-link" href="#main">↓ ZONART</a>
+<header id="site-header" class="site-header"></header>
+<div class="layout">
+<aside id="site-nav" class="site-nav"></aside>
+<main id="main" class="site-main" tabindex="-1">
+<div class="container">
+  <div class="page-head"><h1 id="cat-title" data-i18n="cat.title"></h1></div>
+  <button class="btn btn--ghost btn--sm filters-toggle" type="button" id="filters-toggle" aria-expanded="false" aria-controls="filters" data-i18n="cat.filters"></button>
+  <form class="filters is-collapsed" id="filters" role="search">
+    <div class="field"><label for="f-deal" data-i18n="cat.deal"></label><select class="select" id="f-deal" name="deal"></select></div>
+    <div class="field"><label for="f-type" data-i18n="cat.type"></label><select class="select" id="f-type" name="type"></select></div>
+    <div class="field"><label for="f-district" data-i18n="cat.district"></label><select class="select" id="f-district" name="district"></select></div>
+    <div class="field"><label for="f-rooms" data-i18n="cat.rooms"></label><select class="select" id="f-rooms" name="rooms"></select></div>
+    <div class="field"><label for="f-pmin" data-i18n="cat.price_min"></label><input class="input" id="f-pmin" name="price_min" type="number" min="0" step="1000" inputmode="numeric"></div>
+    <div class="field"><label for="f-pmax" data-i18n="cat.price_max"></label><input class="input" id="f-pmax" name="price_max" type="number" min="0" step="1000" inputmode="numeric"></div>
+    <div class="filters-actions">
+      <label class="check"><input type="checkbox" name="new" value="1" id="f-new"><span data-i18n="cat.new_only"></span></label>
+      <span class="spacer"></span>
+      <button class="btn btn--quiet btn--sm" type="reset" id="f-reset" data-i18n="cat.reset"></button>
+      <button class="btn btn--sm" type="submit" data-i18n="cat.apply"></button>
+    </div>
+  </form>
+  <div class="result-bar"><span id="found" aria-live="polite"></span>
+    <label class="check"><span data-i18n="cat.sort"></span><select class="select" id="f-sort" style="min-height:38px;width:auto"></select></label></div>
+  <div class="cards" id="results" aria-busy="true"></div>
+  <nav class="pager" id="pager" aria-label="pagination"></nav>
+</div>
+<div class="container"><footer id="site-footer"></footer></div>
+</main>
+</div>
+</body>
+</html>

@@ -97,9 +97,9 @@ export const DEMO_TEXTS = {
     '## Услуги\n\n- Продажа и покупка жилья\n- Долгосрочная аренда\n- Оценка недвижимости\n- Юридическая проверка и сопровождение сделки\n- Профессиональная съёмка и презентация объекта',
     '## Services\n\n- Buying and selling homes\n- Long-term rentals\n- Property valuation\n- Legal checks and deal support\n- Professional photography and property presentation'],
   page_mortgage: [
-    '## Ipotecă\n\nVă ajutăm să alegeți programul de creditare potrivit și să pregătiți documentele. Folosiți calculatorul de mai jos pentru o estimare a ratei lunare.',
-    '## Ипотека\n\nПоможем выбрать подходящую программу кредитования и подготовить документы. Калькулятор ниже покажет примерный ежемесячный платёж.',
-    '## Mortgage\n\nWe help you choose a suitable loan programme and prepare the documents. Use the calculator below for an estimate of the monthly payment.'],
+    '## Ipotecă\n\nVă ajutăm să alegeți programul de creditare potrivit și să pregătiți documentele. Calculatorul de pe această pagină arată rata lunară estimativă.',
+    '## Ипотека\n\nПоможем выбрать подходящую программу кредитования и подготовить документы. Калькулятор на этой странице покажет примерный ежемесячный платёж.',
+    '## Mortgage\n\nWe help you choose a suitable loan programme and prepare the documents. The calculator on this page shows an estimated monthly payment.'],
   page_blog: [
     '## Cum să verificați un apartament înainte de cumpărare\n\nCereți extrasul din Registrul bunurilor imobile, verificați grevările și asigurați-vă că vânzătorul este proprietarul.\n\n## Construcție nouă sau piața secundară?\n\nConstrucția nouă oferă planificare modernă, iar piața secundară — o infrastructură formată.',
     '## Как проверить квартиру перед покупкой\n\nЗапросите выписку из Реестра недвижимого имущества, проверьте обременения и убедитесь, что продавец — собственник.\n\n## Новостройка или вторичный рынок?\n\nНовостройка — это современная планировка, вторичка — сложившаяся инфраструктура.',
