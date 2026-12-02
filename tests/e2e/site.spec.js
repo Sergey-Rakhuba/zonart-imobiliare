@@ -218,6 +218,41 @@ test('администратор: проверка журнала, страни�
   if (isMobile) await noHorizontalScroll(page);
 });
 
+test('«Агенты» в меню → карточки агентов → коллекция агента → объект → «Все объекты агента»', async ({ page, isMobile }) => {
+  await page.goto('/');
+  if (isMobile) await page.locator('.burger').click();
+  await page.locator('#site-nav').getByRole('link', { name: 'Агенты' }).click();
+  await expect(page).toHaveURL(/agents\.html/);
+  await expect(page.getByRole('heading', { name: 'Наши агенты' })).toBeVisible();
+  const cards = page.locator('.agent-card');
+  await expect(cards).toHaveCount(3);
+  // все карточки проявляются при прокрутке
+  for (let i = 0; i < 3; i++) { await cards.nth(i).scrollIntoViewIfNeeded(); await expect(cards.nth(i)).toHaveClass(/is-in/); }
+  const card = cards.filter({ hasText: 'Andrei Cojocaru' });
+  await expect(card.locator('.agent-stats dd').first()).toHaveText('3');
+  await card.getByRole('link', { name: /Смотреть объекты/ }).click();
+  await expect(page).toHaveURL(/catalog\.html\?agent=\d+/);
+  await expect(page.locator('#cat-title')).toHaveText('Объекты агента: Andrei Cojocaru');
+  await expect(page.locator('#agent-banner')).toContainText('Andrei Cojocaru');
+  await expect(page.locator('#found')).toHaveText('Найдено: 3');
+  // фильтр по сделке не сбрасывает агента
+  if (isMobile) await page.locator('#filters-toggle').click();
+  await page.locator('#f-deal').selectOption('rent');
+  await page.getByRole('button', { name: 'Показать' }).click();
+  await expect(page).toHaveURL(/agent=\d+.*deal=rent|deal=rent.*agent=\d+/);
+  await expect(page.locator('#found')).toHaveText('Найдено: 1');
+  await page.locator('#results .card').first().click();
+  await expect(page).toHaveURL(/listing\.html\?id=\d+/);
+  await expect(page.locator('.agent-box')).toContainText('Andrei Cojocaru');
+  await page.getByRole('link', { name: 'Все объекты агента' }).click();
+  await expect(page.locator('#found')).toHaveText('Найдено: 3');
+  // «Все объекты агентства» снимает фильтр по агенту
+  await page.locator('#agent-banner').getByRole('link', { name: 'Все объекты агентства' }).click();
+  await expect(page.locator('#agent-banner')).toBeHidden();
+  await expect(page.locator('#found')).toHaveText('Найдено: 9');
+  await noHorizontalScroll(page);
+});
+
 test('закрытые страницы без входа ведут на вход', async ({ page }) => {
   await page.goto('/agent.html');
   await expect(page).toHaveURL(/login\.html\?next=%2Fagent\.html/);
@@ -225,7 +260,7 @@ test('закрытые страницы без входа ведут на вхо
 
 test('телефон 390 px: бургер-меню, нет горизонтальной прокрутки на страницах', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'только для ширины телефона');
-  for (const url of ['/', '/catalog.html', '/listing.html?id=1', '/login.html', '/page.html?p=mortgage', '/contacts.html', '/map.html']) {
+  for (const url of ['/', '/catalog.html', '/listing.html?id=1', '/login.html', '/page.html?p=mortgage', '/contacts.html', '/map.html', '/agents.html', '/catalog.html?agent=2']) {
     await page.goto(url);
     await page.waitForLoadState('networkidle').catch(() => {});
     await noHorizontalScroll(page);

@@ -49,6 +49,7 @@ router.get('/listings', async (req, res, next) => {
     if (q.deal) { if (!DEALS.includes(q.deal)) return sendError(req, res, 400, 'invalid'); add('l.deal = ?', q.deal); }
     if (q.type) { if (!TYPES.includes(q.type)) return sendError(req, res, 400, 'invalid'); add('l.type = ?', q.type); }
     if (q.new === '1') where.push('l.is_new_build = TRUE');
+    if (q.agent) { const a = toInt(q.agent, { min: 1, max: 2147483647 }); if (!a) return sendError(req, res, 400, 'invalid'); add('l.agent_id = ?', a); }
     if (q.district) add('l.district = ?', cleanStr(q.district, 80));
     const rooms = toInt(q.rooms, { min: 1, max: 20 });
     if (rooms === undefined) return sendError(req, res, 400, 'invalid');
@@ -101,12 +102,56 @@ router.get('/districts', async (_req, res, next) => {
   }
 });
 
+/**
+ * Агенты для публичной страницы: только активные (не заблокированные) пользователи с ролью agent.
+ * Наружу идут имя, рабочий телефон и сводка по опубликованным объектам — без email и служебных данных.
+ */
+async function publicAgents(extraWhere = '', params = []) {
+  const { rows } = await query(
+    `SELECT u.id, u.full_name, u.phone_code, u.phone,
+       count(l.id)::int AS listings,
+       (count(l.id) FILTER (WHERE l.deal = 'sale'))::int AS sale,
+       (count(l.id) FILTER (WHERE l.deal = 'rent'))::int AS rent,
+       COALESCE(array_agg(DISTINCT l.district ORDER BY l.district) FILTER (WHERE l.id IS NOT NULL), '{}') AS districts,
+       COALESCE(array_agg(DISTINCT l.type ORDER BY l.type) FILTER (WHERE l.id IS NOT NULL), '{}') AS types,
+       (SELECT COALESCE(json_agg(x.cover_id), '[]') FROM (
+          SELECT (SELECT p.id FROM listing_photos p WHERE p.listing_id = l2.id ORDER BY p.sort, p.id LIMIT 1) AS cover_id
+          FROM listings l2 WHERE l2.agent_id = u.id AND l2.status = 'published'
+          ORDER BY l2.created_at DESC, l2.id DESC LIMIT 3) x WHERE x.cover_id IS NOT NULL) AS previews
+     FROM users u
+     LEFT JOIN listings l ON l.agent_id = u.id AND l.status = 'published'
+     WHERE u.role = 'agent' AND u.is_blocked = FALSE ${extraWhere}
+     GROUP BY u.id
+     ORDER BY count(l.id) DESC, u.full_name, u.id`, params);
+  return rows;
+}
+
+router.get('/agents', async (_req, res, next) => {
+  try {
+    res.json({ items: await publicAgents() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/agents/:id', async (req, res, next) => {
+  try {
+    const id = toInt(req.params.id, { min: 1 });
+    if (!id) return sendError(req, res, 404, 'not_found');
+    const [agent] = id > 2147483647 ? [] : await publicAgents('AND u.id = $1', [id]);
+    if (!agent) return sendError(req, res, 404, 'not_found');
+    res.json(agent);
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/listings/:id', async (req, res, next) => {
   try {
     const id = toInt(req.params.id, { min: 1 });
     if (!id) return sendError(req, res, 404, 'not_found');
     const { rows } = await query(
-      `SELECT ${PUBLIC_COLS}, u.full_name AS agent_name, u.phone_code AS agent_phone_code, u.phone AS agent_phone
+      `SELECT ${PUBLIC_COLS}, l.agent_id, u.full_name AS agent_name, u.phone_code AS agent_phone_code, u.phone AS agent_phone
        FROM listings l JOIN users u ON u.id = l.agent_id WHERE l.id=$1 AND l.status='published'`, [id]);
     if (!rows[0]) return sendError(req, res, 404, 'not_found');
     const photos = await query('SELECT id, width, height FROM listing_photos WHERE listing_id=$1 ORDER BY sort, id', [id]);

@@ -1,15 +1,17 @@
-import { boot, api, t, esc, $, cardHtml, reveal, onLangChange, qs, renderChrome } from '../core.js';
+import { boot, api, t, esc, $, cardHtml, reveal, onLangChange, qs, renderChrome, initials } from '../core.js';
 
 const form = $('#filters');
 let districts = [];
 let last = null;
+// Карточка агента для плашки «Объекты агента»: { id, data } — грузим один раз на агента
+let agentInfo = { id: null, data: null };
 
 function params() {
   const p = qs();
   return {
     deal: p.get('deal') || '', type: p.get('type') || '', district: p.get('district') || '', rooms: p.get('rooms') || '',
     price_min: p.get('price_min') || '', price_max: p.get('price_max') || '', new: p.get('new') || '', sort: p.get('sort') || 'new',
-    page: Number(p.get('page') || 1),
+    page: Number(p.get('page') || 1), agent: /^\d{1,10}$/.test(p.get('agent') || '') ? p.get('agent') : '',
   };
 }
 
@@ -29,7 +31,8 @@ function options() {
   if (p.deal) parts.push(t(`deal.${p.deal}`));
   if (p.type) parts.push(t(`types.${p.type}`).toLowerCase());
   if (p.new === '1') parts.push(t('nav.new').toLowerCase());
-  $('#cat-title').textContent = parts.length ? parts.join(' · ').replace(/^./, (c) => c.toUpperCase()) : t('cat.title');
+  const base = parts.length ? parts.join(' · ').replace(/^./, (c) => c.toUpperCase()) : t('cat.title');
+  $('#cat-title').textContent = p.agent && agentInfo.data ? `${t('ag.collection')}: ${agentInfo.data.full_name}` : base;
   document.title = `${$('#cat-title').textContent} — ZONART IMOBILIARE`;
 }
 
@@ -40,8 +43,32 @@ function navigate(next) {
   load();
 }
 
+async function loadAgent(id) {
+  if (agentInfo.id === id) return;
+  agentInfo = { id, data: null };
+  if (!id) return;
+  try { agentInfo.data = await api('GET', `/api/agents/${id}`); } catch { agentInfo.data = null; }
+}
+
+function agentBanner() {
+  const box = $('#agent-banner');
+  const a = agentInfo.data;
+  if (!params().agent || !a) { box.hidden = true; box.innerHTML = ''; return; }
+  const phone = a.phone ? `${a.phone_code} ${a.phone}` : '';
+  box.hidden = false;
+  box.className = 'agent-banner';
+  box.innerHTML = `<div class="agent-mono" aria-hidden="true">${esc(initials(a.full_name))}</div>
+    <div class="agent-banner-text"><div class="muted">${esc(t('ag.role'))}</div>
+      <div class="agent-banner-name">${esc(a.full_name)}</div>
+      ${phone ? `<a href="tel:${esc(phone.replace(/\s/g, ''))}">${esc(phone)}</a>` : ''}</div>
+    <div class="agent-banner-links"><a href="/agents.html">${esc(t('ag.all_agents'))}</a>
+      <a href="/catalog.html">${esc(t('ag.all_listings'))}</a></div>`;
+}
+
 async function load() {
+  await loadAgent(params().agent);
   options();
+  agentBanner();
   renderChrome();
   const p = params();
   const res = $('#results');
@@ -57,7 +84,7 @@ async function load() {
     res.innerHTML = last.items.length
       ? last.items.map((l, i) => cardHtml(l, { delay: (i % 3) * 70 })).join('')
       : `<div class="empty" style="grid-column:1/-1">${esc(t('cat.empty'))}<br><br><button class="btn btn--ghost btn--sm" type="button" id="empty-reset">${esc(t('cat.reset'))}</button></div>`;
-    $('#empty-reset')?.addEventListener('click', () => navigate({}));
+    $('#empty-reset')?.addEventListener('click', () => navigate({ agent: params().agent }));
     $('#found').textContent = `${t('cat.found')}: ${last.total}`;
     pager();
     reveal(res);
@@ -88,10 +115,11 @@ form.addEventListener('submit', (e) => {
   const next = Object.fromEntries(fd.entries());
   next.new = $('#f-new').checked ? '1' : '';
   next.sort = $('#f-sort').value;
+  next.agent = params().agent;
   navigate(next);
   if (window.innerWidth <= 640) { form.classList.add('is-collapsed'); $('#filters-toggle').setAttribute('aria-expanded', 'false'); }
 });
-form.addEventListener('reset', (e) => { e.preventDefault(); navigate({}); });
+form.addEventListener('reset', (e) => { e.preventDefault(); navigate({ agent: params().agent }); });
 $('#f-sort').addEventListener('change', () => navigate({ ...params(), sort: $('#f-sort').value, page: 1 }));
 $('#pager').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-page]');

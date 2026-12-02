@@ -54,7 +54,8 @@ describe('каталог', () => {
     for (const item of list.body.items) for (const f of PRIVATE) assert.ok(!(f in item), `${f} в списке`);
     const one = await anon.get(`/api/listings/${list.body.items[0].id}`);
     assert.equal(one.status, 200);
-    for (const f of PRIVATE) assert.ok(!(f in one.body), `${f} в карточке`);
+    // agent_id на странице объекта нужен для ссылки «Все объекты агента»; служебных полей там нет
+    for (const f of PRIVATE.filter((x) => x !== 'agent_id')) assert.ok(!(f in one.body), `${f} в карточке`);
     assert.ok(one.body.photos.length >= 1);
     const map = await anon.get('/api/listings/map');
     for (const f of PRIVATE) assert.ok(!(f in map.body.items[0]));

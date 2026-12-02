@@ -317,6 +317,7 @@ export const ICONS = {
   commercial: '<svg viewBox="0 0 24 24"><path d="M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18M9 20v-6h6v6"/></svg>',
   land: '<svg viewBox="0 0 24 24"><path d="M3 19l5-7 4 5 3-4 6 6zM15 7a2 2 0 1 0 0-.01"/></svg>',
   heart: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 3.5h3.2l1.6 4.3-2.2 1.4a11 11 0 0 0 7.2 7.2l1.4-2.2 4.3 1.6V19a1.6 1.6 0 0 1-1.7 1.6A16.6 16.6 0 0 1 3.4 5.2 1.6 1.6 0 0 1 5 3.5Z"/></svg>',
   cart: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg>',
 };
 
@@ -347,6 +348,7 @@ function navHtml() {
       ${link('/page.html?p=services', 'nav.services', p === 'services')}
       ${link('/page.html?p=mortgage', 'nav.mortgage', p === 'mortgage')}
       ${link('/page.html?p=about', 'nav.about', p === 'about')}
+      ${link('/agents.html', 'nav.agents', path === '/agents.html' || (path === '/catalog.html' && q.has('agent')))}
       ${link('/page.html?p=blog', 'nav.blog', p === 'blog')}
       ${link('/contacts.html', 'nav.contacts', path === '/contacts.html')}
     </ul></nav>
@@ -526,6 +528,11 @@ export function tabs(container, { onChange, initial, hash = true } = {}) {
 }
 
 // ======================= Карточка объекта =======================
+/** Монограмма агента: первые буквы двух первых слов имени. */
+export function initials(name) {
+  return String(name || 'Z').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'Z';
+}
+
 export function cardHtml(l, { delay = 0 } = {}) {
   const img = l.cover_id
     ? `<img src="/api/photos/${l.cover_id}?size=thumb" alt="" loading="lazy" width="640" height="480">`

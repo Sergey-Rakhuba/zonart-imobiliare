@@ -601,6 +601,49 @@ html.is-leaving .site-main { opacity: 0; transform: translateY(-6px); transition
   .listing { grid-template-columns: minmax(0, 1fr); }
   .listing-side { position: static; }
 }
+/* ---------- Агенты ---------- */
+.agents { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: clamp(16px, 2vw, 26px); }
+.agent-card {
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l);
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.agent-card:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: var(--shadow); }
+.agent-strip { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; height: 112px; background: var(--surface-2); }
+.agent-strip img, .agent-strip-ph { width: 100%; height: 100%; object-fit: cover; display: block; background: var(--surface-2); }
+.agent-strip::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 35%, var(--surface) 100%); pointer-events: none; }
+.agent-body { position: relative; display: flex; flex-direction: column; flex: 1; padding: 0 clamp(18px, 2vw, 24px) clamp(18px, 2vw, 24px); }
+.agent-mono {
+  width: 76px; height: 76px; margin-top: -40px; margin-bottom: 14px; position: relative; z-index: 1;
+  display: grid; place-items: center; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--accent); color: var(--accent);
+  font-family: var(--font-display); font-size: 1.85rem; font-weight: 600; letter-spacing: .02em;
+  font-variant-numeric: lining-nums;
+}
+.agent-name { font-size: clamp(1.45rem, 1.9vw, 1.7rem); margin: 0; line-height: 1.15; }
+.agent-role { margin: 4px 0 18px; color: var(--text-3); font-size: .9rem; }
+.agent-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.agent-stats > div { padding: 12px 0; }
+.agent-stats > div + div { padding-left: 14px; border-left: 1px solid var(--line); }
+.agent-stats dt { font-size: .78rem; color: var(--text-3); }
+.agent-stats dd { margin: 2px 0 0; font-family: var(--font-display); font-size: 1.7rem; line-height: 1.1; color: var(--text); font-variant-numeric: lining-nums tabular-nums; }
+.agent-districts { margin: 0 0 18px; font-size: .9rem; color: var(--text-2); }
+.agent-actions { margin-top: auto; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.agent-call { display: inline-flex; align-items: center; gap: 8px; }
+.agent-call svg { flex: none; }
+
+.agent-banner {
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  padding: 16px 20px; margin-bottom: 18px;
+  background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: var(--radius-m);
+}
+.agent-banner .agent-mono { width: 56px; height: 56px; margin: 0; font-size: 1.35rem; }
+.agent-banner-text { flex: 1; min-width: 180px; }
+.agent-banner-text .muted { font-size: .85rem; }
+.agent-banner-name { font-family: var(--font-display); font-size: 1.5rem; line-height: 1.15; }
+.agent-banner-links { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: .9rem; }
+.agent-link-all { display: inline-block; margin-top: 6px; font-size: .88rem; }
+
 @media (max-width: 960px) {
   :root { --header-h: 64px; }
   .site-header .burger { display: inline-grid; }
@@ -639,7 +682,7 @@ html.is-leaving .site-main { opacity: 0; transform: translateY(-6px); transition
   .filters-toggle { display: inline-flex; }
   .grid-2, .grid-3 { grid-template-columns: minmax(0, 1fr); }
   .phone-field { grid-template-columns: minmax(0, 1fr); }
-  .cards { grid-template-columns: minmax(0, 1fr); }
+  .cards, .agents { grid-template-columns: minmax(0, 1fr); }
   .hero { height: 82vh; min-height: 520px; }
   .slide::after { background: linear-gradient(0deg, rgba(14, 15, 18, .92) 0%, rgba(14, 15, 18, .55) 55%, rgba(14, 15, 18, .1) 100%); }
   .slide-copy { left: 18px; right: 18px; max-width: none; bottom: 150px; }

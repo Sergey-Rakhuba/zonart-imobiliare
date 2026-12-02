@@ -1,6 +1,6 @@
 import {
   boot, api, t, loc, esc, $, $$, ICONS, money, modal, toast, phoneField, phoneValid, showErrors, clearErrors, setFieldError,
-  busy, state, onLangChange, qs, reveal, countryByCode,
+  busy, state, onLangChange, qs, reveal, countryByCode, initials,
 } from '../core.js';
 
 const id = Number(qs().get('id'));
@@ -65,9 +65,10 @@ function render() {
         </div>
         <div class="panel reveal" style="--d:100ms">
           <div class="agent-box">
-            <div class="avatar" aria-hidden="true">${esc((item.agent_name || 'Z').trim()[0])}</div>
+            <div class="avatar" aria-hidden="true">${esc(initials(item.agent_name))}</div>
             <div><div class="muted small">${esc(t('lst.agent'))}</div><strong>${esc(item.agent_name || '')}</strong>
-            ${item.agent_phone ? `<div><a href="tel:${esc(item.agent_phone_code + item.agent_phone)}">${esc(item.agent_phone_code)} ${esc(item.agent_phone)}</a></div>` : ''}</div>
+            ${item.agent_phone ? `<div><a href="tel:${esc(item.agent_phone_code + item.agent_phone)}">${esc(item.agent_phone_code)} ${esc(item.agent_phone)}</a></div>` : ''}
+            ${item.agent_id ? `<a class="agent-link-all" href="/catalog.html?agent=${item.agent_id}">${esc(t('lst.agent_all'))}</a>` : ''}</div>
           </div>
           ${loggedIn ? `<div class="side-actions" style="margin-top:16px">
             <button class="btn btn--ghost btn--sm" type="button" id="fav-btn" aria-pressed="${!!item.is_favorite}">${ICONS.heart}<span>${esc(t(item.is_favorite ? 'lst.unfav' : 'lst.fav'))}</span></button>

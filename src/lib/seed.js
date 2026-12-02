@@ -8,7 +8,18 @@ export const DEMO_AGENT = {
   email: process.env.SEED_AGENT_EMAIL || 'agent@zonart.md',
   password: process.env.SEED_AGENT_PASSWORD || 'Agent2026!',
   full_name: 'Elena Rusu',
+  phone: '69000001',
 };
+
+/** Все демо-агенты. Первый — тот, под которым входят в демо-кабинет; остальные с тем же паролем. */
+export const DEMO_AGENTS = [
+  DEMO_AGENT,
+  { email: 'andrei@zonart.md', password: DEMO_AGENT.password, full_name: 'Andrei Cojocaru', phone: '69000002' },
+  { email: 'mihaela@zonart.md', password: DEMO_AGENT.password, full_name: 'Mihaela Rotari', phone: '69000003' },
+];
+
+/** Кому из DEMO_AGENTS принадлежит объект с тем же индексом в DEMO_LISTINGS (последний, самый новый, — у первого агента). */
+export const DEMO_OWNERS = [0, 2, 1, 0, 1, 1, 2, 2, 0];
 
 const L = (deal, type, isNew, district, address, rooms, area, floor, floors, price, lat, lng, t, d, priv) => ({
   deal, type, is_new_build: isNew, district, address, rooms, area, floor, floors_total: floors, price, lat, lng,
@@ -124,27 +135,31 @@ export async function seed({ log = console.log } = {}) {
   }
 
   return tx(async (db) => {
-    let agentId;
-    const ex = await db.query('SELECT id FROM users WHERE lower(email)=lower($1)', [DEMO_AGENT.email]);
-    if (ex.rowCount) {
-      agentId = ex.rows[0].id;
-      log(`[seed] демо-агент уже есть: ${DEMO_AGENT.email}`);
-    } else {
+    const agentIds = [];
+    for (const a of DEMO_AGENTS) {
+      const ex = await db.query('SELECT id FROM users WHERE lower(email)=lower($1)', [a.email]);
+      if (ex.rowCount) {
+        agentIds.push(ex.rows[0].id);
+        log(`[seed] демо-агент уже есть: ${a.email}`);
+        continue;
+      }
       const { rows } = await db.query(
-        `INSERT INTO users (email, full_name, password_hash, role, phone_code, phone) VALUES ($1,$2,$3,'agent','+373','69000001') RETURNING id`,
-        [DEMO_AGENT.email, DEMO_AGENT.full_name, hash]);
-      agentId = rows[0].id;
-      await audit(db, null, { actor: sys, action: 'CREATE', entity: 'user', entityId: agentId, field: 'role', newValue: 'agent (seed)' });
-      log(`[seed] создан демо-агент ${DEMO_AGENT.email}`);
+        `INSERT INTO users (email, full_name, password_hash, role, phone_code, phone) VALUES ($1,$2,$3,'agent','+373',$4) RETURNING id`,
+        [a.email, a.full_name, hash, a.phone]);
+      agentIds.push(rows[0].id);
+      await audit(db, null, { actor: sys, action: 'CREATE', entity: 'user', entityId: rows[0].id, field: 'role', newValue: 'agent (seed)' });
+      log(`[seed] создан демо-агент ${a.email}`);
     }
+    const agentId = agentIds[0];
 
-    const count = (await db.query('SELECT count(*)::int AS n FROM listings WHERE agent_id=$1', [agentId])).rows[0].n;
+    // Объекты добавляются, только если у демо-агентов ещё нет ни одного — повторный запуск ничего не дублирует
+    const count = (await db.query('SELECT count(*)::int AS n FROM listings WHERE agent_id = ANY($1)', [agentIds])).rows[0].n;
     if (count === 0) {
       for (const [i, l] of DEMO_LISTINGS.entries()) {
         const keys = Object.keys(l);
         const { rows } = await db.query(
           `INSERT INTO listings (agent_id, status, ${keys.join(',')}) VALUES ($1, 'published', ${keys.map((_, k) => `$${k + 2}`).join(',')}) RETURNING id`,
-          [agentId, ...keys.map((k) => l[k])]);
+          [agentIds[DEMO_OWNERS[i]], ...keys.map((k) => l[k])]);
         for (const [s, p] of photos[i].entries()) {
           await db.query(`INSERT INTO listing_photos (listing_id, mime, data, thumb, width, height, sort) VALUES ($1,'image/webp',$2,$3,$4,$5,$6)`,
             [rows[0].id, p.data, p.thumb, p.width, p.height, s]);
@@ -153,7 +168,7 @@ export async function seed({ log = console.log } = {}) {
       }
       log(`[seed] добавлено объектов: ${DEMO_LISTINGS.length}`);
     } else {
-      log(`[seed] у демо-агента уже есть объекты (${count}) — пропускаю`);
+      log(`[seed] у демо-агентов уже есть объекты (${count}) — пропускаю`);
     }
 
     const slides = (await db.query('SELECT count(*)::int AS n FROM slides')).rows[0].n;
