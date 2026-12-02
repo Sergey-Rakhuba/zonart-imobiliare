@@ -54,7 +54,13 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Сайт: http://localhost:8080. База PostgreSQL поднимается в соседнем контейнере, миграции и демо-данные применяются сами (`SEED_DEMO=1` по умолчанию в compose). Данные хранятся в томе `pgdata` и переживают перезапуск. Другой порт: `HOST_PORT=9000 docker compose up`.
+Сайт: http://localhost:8080. База PostgreSQL поднимается в соседнем контейнере, миграции и демо-данные применяются сами (`SEED_DEMO=1` по умолчанию в compose).
+
+Если на главной нет слайдов и в каталоге пусто — демо-данные не загрузились (в `.env` стоит `SEED_DEMO=0`). Загрузить их в работающий сайт (во втором окне терминала, в папке проекта):
+
+```bash
+docker compose exec app node scripts/seed.js
+``` Данные хранятся в томе `pgdata` и переживают перезапуск. Другой порт: `HOST_PORT=9000 docker compose up`.
 
 ### Вариант 2. Без Docker (Node.js + PostgreSQL)
 

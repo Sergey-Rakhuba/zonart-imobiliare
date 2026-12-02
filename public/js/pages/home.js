@@ -1,12 +1,21 @@
-import { boot, api, t, loc, esc, $, ICONS, cardHtml, reveal, onLangChange, siteText, reducedMotion } from '../core.js';
+import { boot, api, t, loc, esc, $, ICONS, cardHtml, reveal, onLangChange, siteText, reducedMotion, state } from '../core.js';
 import { sceneSvg } from '../scenes.js';
 
 let slides = [];
+// Если в базе нет ни одного активного слайда, показываем один запасной, чтобы шапка не была пустой
+let useFallback = false;
+const fallbackSlides = () => [{
+  id: 0, scene: 'arc', link: '/catalog.html',
+  [`title_${state.lang}`]: 'ZONART IMOBILIARE', [`subtitle_${state.lang}`]: t('brand.tagline'), [`cta_${state.lang}`]: t('nav.all'),
+}];
 let current = 0;
 let timer = null;
 const INTERVAL = 6000;
 
 function renderSlides() {
+  if (useFallback) { slides = fallbackSlides(); current = 0; }
+  const single = slides.length <= 1;
+  ['#hero-prev', '#hero-next', '#hero-dots', '#hero-count'].forEach((sel) => { $(sel).hidden = single; });
   const track = $('#hero-track');
   track.innerHTML = slides.map((s, i) => `
     <article class="slide${i === current ? ' is-active' : ''}" aria-roledescription="slide" aria-label="${i + 1} / ${slides.length}" ${i === current ? '' : 'aria-hidden="true"'}>
@@ -44,7 +53,7 @@ function go(i) {
 
 function restart() {
   clearInterval(timer);
-  if (document.hidden) return;
+  if (document.hidden || slides.length <= 1) return;
   timer = setInterval(() => go(current + 1), INTERVAL);
 }
 
@@ -100,7 +109,9 @@ try {
   const [s, f] = await Promise.all([api('GET', '/api/slides'), api('GET', '/api/listings?per_page=6')]);
   slides = s.items;
   featured = f.items;
+  useFallback = slides.length === 0;
 } catch (err) {
+  useFallback = true;
   $('#featured').innerHTML = `<div class="empty">${esc(err.message)}</div>`;
 }
 renderSlides();
