@@ -1,0 +1,35 @@
+# Запуск одной командой: docker compose up --build
+# Сайт: http://localhost:8080. Настройки берутся из .env (скопируйте .env.example).
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: zonart
+      POSTGRES_PASSWORD: zonart
+      POSTGRES_DB: zonart
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zonart -d zonart"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://zonart:zonart@db:5432/zonart
+      DATABASE_SSL: "0"
+      PORT: "8080"
+      SEED_DEMO: ${SEED_DEMO:-1}
+    ports:
+      # слева — порт на вашем компьютере (можно сменить: HOST_PORT=9000 docker compose up)
+      - "${HOST_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
