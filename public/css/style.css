@@ -361,7 +361,7 @@ p { margin: 0 0 1em; }
 .hero-dot { width: 26px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
 .hero-dot span { display: block; width: 8px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .45); transition: width var(--t-med) var(--ease), background-color var(--t-med); }
 .hero-dot[aria-current='true'] span { width: 26px; background: var(--gold); }
-.hero-count { font-family: var(--font-display); color: #e6e7ea; font-size: 1.1rem; min-width: 3.5ch; }
+.hero-count { font-family: var(--font-display); color: #e6e7ea; font-size: 1.1rem; white-space: nowrap; flex: none; }
 
 /* ================= Карточки объектов ================= */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: clamp(16px, 2vw, 26px); }

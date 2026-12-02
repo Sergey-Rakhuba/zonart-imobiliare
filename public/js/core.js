@@ -197,7 +197,10 @@ export function modal({ title, body, wide = false, onClose } = {}) {
   document.addEventListener('keydown', onKey);
   $('.modal-close', root).addEventListener('click', close);
   $('.modal-backdrop', root).addEventListener('click', close);
-  setTimeout(() => ($('input, select, textarea', bodyEl) || $('.modal-close', root)).focus(), 30);
+  // Фокус в первое поле — только если пользователь ещё сам не перешёл внутрь окна
+  const focusFirst = () => { if (!root.querySelector('.modal').contains(document.activeElement)) ($('input, select, textarea', bodyEl) || $('.modal-close', root)).focus(); };
+  focusFirst();
+  setTimeout(focusFirst, 30);
   return { root, body: bodyEl, close };
 }
 

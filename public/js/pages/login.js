@@ -3,7 +3,8 @@ import {
 } from '../core.js';
 
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
-const nextUrl = (() => { const n = qs().get('next') || ''; return /^\/(?!\/)/.test(n) && !n.startsWith('/login') ? n : null; })();
+// next=/ (вход с главной) — ведём в кабинет; иначе возвращаем туда, откуда пришли
+const nextUrl = (() => { const n = qs().get('next') || ''; return /^\/(?!\/)/.test(n) && n !== '/' && !n.startsWith('/login') ? n : null; })();
 
 function destFor(role) {
   if (nextUrl) return nextUrl;
