@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+backups/
+coverage/
+test-results/
+playwright-report/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
