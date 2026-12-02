@@ -1,0 +1,32 @@
+import { config } from './config.js';
+import { pool } from './db.js';
+import { migrate } from './lib/migrate.js';
+import { ensureAdmin } from './lib/bootstrap.js';
+import { purgeExpiredSessions } from './lib/sessions.js';
+import { createApp } from './app.js';
+
+async function main() {
+  await migrate(pool);
+  await ensureAdmin();
+  const app = createApp();
+  const server = app.listen(config.port, () => {
+    console.log(`ZONART IMOBILIARE запущен: ${config.appUrl} (порт ${config.port}, режим ${config.env})`);
+    if (!config.googleClientId) console.log('Вход через Google выключен: GOOGLE_CLIENT_ID не задан в .env');
+  });
+  const timer = setInterval(() => purgeExpiredSessions().catch(() => {}), 60 * 60 * 1000);
+  const stop = () => {
+    clearInterval(timer);
+    server.close(() => pool.end().then(() => process.exit(0)));
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+}
+
+main().catch((err) => {
+  console.error('Не удалось запустить сервер:', err.message);
+  if (/ECONNREFUSED|ENOTFOUND|password authentication/.test(err.message)) {
+    console.error('Проверьте, что PostgreSQL запущен и DATABASE_URL в .env верный.');
+  }
+  process.exit(1);
+});
