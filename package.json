@@ -13,7 +13,7 @@
     "migrate": "node scripts/migrate.js",
     "seed": "node scripts/seed.js",
     "backup": "node scripts/backup.js",
-    "test": "node --test --test-concurrency=1 tests/api/",
+    "test": "node --test --test-concurrency=1 tests/api/*.test.js",
     "test:e2e": "playwright test --trace off"
   },
   "dependencies": {
