@@ -25,7 +25,7 @@ async function login(page, { email, password }) {
   await page.getByRole('button', { name: 'Войти', exact: true }).last().click();
 }
 
-test('прелоадер: слова по очереди, затем логотип из тумана, около 4,5 с', async ({ page, context }) => {
+test('прелоадер: слова по очереди, затем логотип из тумана, 7–9 с', async ({ page, context }) => {
   await context.addInitScript(() => { sessionStorage.setItem('keep-preloader', '1'); sessionStorage.removeItem('zonart.preloaded'); });
   const t0 = Date.now();
   await page.goto('/');
@@ -35,15 +35,15 @@ test('прелоадер: слова по очереди, затем логот�
   // каждое слово по очереди становится видимым в центре
   const opacity = (loc) => loc.evaluate((el) => Number(getComputedStyle(el).opacity));
   for (const w of ['Мы', 'работаем', 'Надежно!', 'Удобно!', 'Быстро!']) {
-    await expect.poll(() => opacity(pre.locator('.pre-word', { hasText: w })), { timeout: 4000, intervals: [50] }).toBeGreaterThan(0.9);
+    await expect.poll(() => opacity(pre.locator('.pre-word', { hasText: w })), { timeout: 7000, intervals: [50] }).toBeGreaterThan(0.9);
   }
   // логотип появляется после слов
-  await expect.poll(() => opacity(pre.locator('.pre-logo')), { timeout: 3000, intervals: [50] }).toBeGreaterThan(0.95);
+  await expect.poll(() => opacity(pre.locator('.pre-logo')), { timeout: 4000, intervals: [50] }).toBeGreaterThan(0.95);
   await expect(pre.locator('.logo--full')).toBeVisible();
-  await expect(pre).toHaveCount(0, { timeout: 8000 });
+  await expect(pre).toHaveCount(0, { timeout: 12000 });
   const total = Date.now() - t0;
-  expect(total).toBeGreaterThanOrEqual(4500);
-  expect(total).toBeLessThan(8000);
+  expect(total).toBeGreaterThanOrEqual(7000);
+  expect(total).toBeLessThan(10000);
 });
 
 test('прелоадер можно пропустить кликом', async ({ page, context }) => {

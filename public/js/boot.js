@@ -75,7 +75,7 @@
   };
 
   // ---- Прелоадер: при первом заходе за сеанс ----
-  // Сценарий (~4,5 с): в центре по очереди всплывают слова «Мы — работаем — Надежно! — Удобно! — Быстро!»,
+  // Сценарий (~8 с): в центре по очереди всплывают слова «Мы — работаем — Надежно! — Удобно! — Быстро!»,
   // затем логотип проявляется из тумана. Клик или любая клавиша — пропустить.
   // При «уменьшить движение» в системе — статичный логотип с подписью, 1,8 с.
   var seen = false;
@@ -84,8 +84,8 @@
   try { sessionStorage.setItem('zonart.preloaded', '1'); } catch (e) { /* ignore */ }
 
   var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  var WORD_START = 120, WORD_MS = 600, LOGO_AT = 3050, LOGO_MS = 1100;
-  var MIN_MS = reduced ? 1800 : 4500, SAFETY_MS = 8000;
+  var WORD_START = 300, WORD_MS = 1050, LOGO_AT = 5400, LOGO_MS = 1800, FOG_MS = 2800;
+  var MIN_MS = reduced ? 1800 : 8000, SAFETY_MS = 12000;
 
   var words = {
     ro: ['Noi', 'lucrăm', 'Sigur!', 'Comod!', 'Rapid!'],
@@ -101,7 +101,7 @@
   if (reduced) el.className = 'is-static';
   el.setAttribute('role', 'status');
   el.setAttribute('aria-live', 'polite');
-  el.style.cssText = '--word-ms:' + WORD_MS + 'ms;--logo-at:' + LOGO_AT + 'ms;--logo-ms:' + LOGO_MS + 'ms;--total:' + MIN_MS + 'ms';
+  el.style.cssText = '--word-ms:' + WORD_MS + 'ms;--logo-at:' + LOGO_AT + 'ms;--logo-ms:' + LOGO_MS + 'ms;--fog-ms:' + FOG_MS + 'ms;--total:' + MIN_MS + 'ms';
   var wordsHtml = words.map(function (w, i) {
     return '<span class="pre-word' + (i > 1 ? ' is-accent' : '') + '" style="--d:' + (WORD_START + i * WORD_MS) + 'ms">' + w + '</span>';
   }).join('');

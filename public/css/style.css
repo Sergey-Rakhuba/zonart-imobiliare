@@ -132,24 +132,24 @@ p { margin: 0 0 1em; }
 .pre-stage { display: grid; justify-items: center; gap: 26px; width: min(360px, 78vw); position: relative; z-index: 1; }
 /* Слова, туман и логотип занимают одно место в центре */
 .pre-center { position: relative; width: 100%; display: grid; place-items: center; }
-.pre-logo { position: relative; width: 100%; opacity: 0; animation: pre-fog-in var(--logo-ms, 1100ms) var(--logo-at, 3050ms) cubic-bezier(.3, .6, .3, 1) both; }
+.pre-logo { position: relative; width: 100%; opacity: 0; animation: pre-fog-in var(--logo-ms, 1800ms) var(--logo-at, 5400ms) cubic-bezier(.3, .6, .3, 1) both; }
 .pre-words { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .pre-word {
   position: absolute; white-space: nowrap;
   font-family: var(--font-display); font-weight: 500; font-size: clamp(2.5rem, 9vw, 4.4rem); line-height: 1; letter-spacing: .01em;
   color: var(--pre-word); opacity: 0;
-  animation: pre-word var(--word-ms, 600ms) var(--d, 0ms) cubic-bezier(.25, .7, .3, 1) both;
+  animation: pre-word var(--word-ms, 1050ms) var(--d, 0ms) cubic-bezier(.25, .7, .3, 1) both;
 }
 .pre-word.is-accent { color: var(--accent); font-style: italic; }
 .pre-fog { position: absolute; inset: -70% -30%; pointer-events: none; }
 .pre-fog i {
   position: absolute; border-radius: 50%; opacity: 0; filter: blur(26px);
   background: radial-gradient(closest-side, var(--fog), transparent);
-  animation: pre-fog 1800ms calc(var(--logo-at, 3050ms) - 150ms) ease-out both;
+  animation: pre-fog var(--fog-ms, 2800ms) calc(var(--logo-at, 5400ms) - 250ms) ease-out both;
 }
 .pre-fog i:nth-child(1) { left: 0; top: 22%; width: 68%; height: 56%; --dx: -60px; }
-.pre-fog i:nth-child(2) { right: 0; top: 14%; width: 64%; height: 62%; --dx: 60px; animation-delay: calc(var(--logo-at, 3050ms) - 50ms); }
-.pre-fog i:nth-child(3) { left: 18%; top: 34%; width: 64%; height: 40%; --dx: 0px; animation-delay: calc(var(--logo-at, 3050ms) - 250ms); }
+.pre-fog i:nth-child(2) { right: 0; top: 14%; width: 64%; height: 62%; --dx: 60px; animation-delay: calc(var(--logo-at, 5400ms) - 80ms); }
+.pre-fog i:nth-child(3) { left: 18%; top: 34%; width: 64%; height: 40%; --dx: 0px; animation-delay: calc(var(--logo-at, 5400ms) - 400ms); }
 .pre-static { display: none; margin: 0; width: max-content; max-width: 90vw; text-align: center; font-family: var(--font-display); font-size: 1.35rem; color: var(--pre-word); }
 #preloader.is-static .pre-words, #preloader.is-static .pre-fog { display: none; }
 #preloader.is-static .pre-static { display: block; }
