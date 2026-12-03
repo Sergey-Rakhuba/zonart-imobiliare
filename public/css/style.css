@@ -127,15 +127,56 @@ p { margin: 0 0 1em; }
 }
 :root[data-theme='light'] #preloader { background: radial-gradient(120% 90% at 50% 100%, #e9dcc0 0%, #f3f3f4 60%); }
 #preloader.is-done { opacity: 0; visibility: hidden; }
+#preloader { --fog: rgba(214, 218, 226, .22); --pre-word: #eef0f3; }
+:root[data-theme='light'] #preloader { --fog: rgba(140, 124, 96, .24); --pre-word: #1c1e22; }
 .pre-stage { display: grid; justify-items: center; gap: 26px; width: min(360px, 78vw); position: relative; z-index: 1; }
-.pre-logo { position: relative; width: 100%; overflow: hidden; animation: pre-rise 900ms var(--ease) both; }
+/* Слова, туман и логотип занимают одно место в центре */
+.pre-center { position: relative; width: 100%; display: grid; place-items: center; }
+.pre-logo { position: relative; width: 100%; opacity: 0; animation: pre-fog-in var(--logo-ms, 1100ms) var(--logo-at, 3050ms) cubic-bezier(.3, .6, .3, 1) both; }
+.pre-words { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.pre-word {
+  position: absolute; white-space: nowrap;
+  font-family: var(--font-display); font-weight: 500; font-size: clamp(2.5rem, 9vw, 4.4rem); line-height: 1; letter-spacing: .01em;
+  color: var(--pre-word); opacity: 0;
+  animation: pre-word var(--word-ms, 600ms) var(--d, 0ms) cubic-bezier(.25, .7, .3, 1) both;
+}
+.pre-word.is-accent { color: var(--accent); font-style: italic; }
+.pre-fog { position: absolute; inset: -70% -30%; pointer-events: none; }
+.pre-fog i {
+  position: absolute; border-radius: 50%; opacity: 0; filter: blur(26px);
+  background: radial-gradient(closest-side, var(--fog), transparent);
+  animation: pre-fog 1800ms calc(var(--logo-at, 3050ms) - 150ms) ease-out both;
+}
+.pre-fog i:nth-child(1) { left: 0; top: 22%; width: 68%; height: 56%; --dx: -60px; }
+.pre-fog i:nth-child(2) { right: 0; top: 14%; width: 64%; height: 62%; --dx: 60px; animation-delay: calc(var(--logo-at, 3050ms) - 50ms); }
+.pre-fog i:nth-child(3) { left: 18%; top: 34%; width: 64%; height: 40%; --dx: 0px; animation-delay: calc(var(--logo-at, 3050ms) - 250ms); }
+.pre-static { display: none; margin: 0; width: max-content; max-width: 90vw; text-align: center; font-family: var(--font-display); font-size: 1.35rem; color: var(--pre-word); }
+#preloader.is-static .pre-words, #preloader.is-static .pre-fog { display: none; }
+#preloader.is-static .pre-static { display: block; }
+#preloader.is-static .pre-logo { opacity: 1; animation: none; }
 .pre-shine { display: none; }
 .pre-bar { width: 72%; height: 2px; background: color-mix(in srgb, var(--gold) 18%, transparent); border-radius: 2px; overflow: hidden; }
-.pre-bar span { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--gold-deep), var(--gold-light), var(--gold-deep)); transform-origin: left; animation: pre-bar 1.8s var(--ease) both; }
+.pre-bar span { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--gold-deep), var(--gold-light), var(--gold-deep)); transform-origin: left; animation: pre-bar var(--total, 1.8s) cubic-bezier(.4, .2, .4, 1) both; }
+/* Слово всплывает, держится для чтения и растворяется вверх */
+@keyframes pre-word {
+  0% { opacity: 0; transform: translateY(.5em) scale(.96); filter: blur(6px); }
+  24% { opacity: 1; transform: none; filter: blur(0); }
+  78% { opacity: 1; transform: none; filter: blur(0); }
+  100% { opacity: 0; transform: translateY(-.35em) scale(1.02); filter: blur(5px); }
+}
+/* Логотип проступает из тумана: размытие и лёгкое увеличение уходят */
+@keyframes pre-fog-in {
+  0% { opacity: 0; transform: scale(1.07); filter: blur(18px); }
+  45% { opacity: .75; filter: blur(7px); }
+  100% { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes pre-fog {
+  0% { opacity: 0; transform: translateX(0) scale(.85); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(var(--dx, 0px)) scale(1.3); }
+}
 .pre-arc { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 34vh; }
 .pre-arc path { fill: none; stroke: var(--gold); stroke-width: 2; stroke-dasharray: 1300; stroke-dashoffset: 1300; animation: arc-draw 1.6s 200ms var(--ease) forwards; vector-effect: non-scaling-stroke; opacity: .8; }
-@keyframes pre-rise { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
-@keyframes pre-shine { from { left: -60%; } to { left: 130%; } }
 @keyframes pre-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes arc-draw { to { stroke-dashoffset: 0; } }
 

@@ -74,37 +74,69 @@
       '<text x="119" y="55" class="logo-sub" font-size="11.2" letter-spacing="5.6" fill="' + M + '">IMOBILIARE</text></svg>';
   };
 
-  // ---- Прелоадер: при первом заходе за сеанс; не меньше 1,8 с, страховка 5 с ----
-  var MIN_MS = 1800, SAFETY_MS = 5000;
+  // ---- Прелоадер: при первом заходе за сеанс ----
+  // Сценарий (~4,5 с): в центре по очереди всплывают слова «Мы — работаем — Надежно! — Удобно! — Быстро!»,
+  // затем логотип проявляется из тумана. Клик или любая клавиша — пропустить.
+  // При «уменьшить движение» в системе — статичный логотип с подписью, 1,8 с.
   var seen = false;
   try { seen = sessionStorage.getItem('zonart.preloaded') === '1'; } catch (e) { /* ignore */ }
   if (seen || /[?&]nopreload=1/.test(location.search)) { doc.classList.add('no-preloader'); return; }
   try { sessionStorage.setItem('zonart.preloaded', '1'); } catch (e) { /* ignore */ }
 
-  var start = Date.now();
+  var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var WORD_START = 120, WORD_MS = 600, LOGO_AT = 3050, LOGO_MS = 1100;
+  var MIN_MS = reduced ? 1800 : 4500, SAFETY_MS = 8000;
+
+  var words = {
+    ro: ['Noi', 'lucrăm', 'Sigur!', 'Comod!', 'Rapid!'],
+    ru: ['Мы', 'работаем', 'Надежно!', 'Удобно!', 'Быстро!'],
+    en: ['We', 'work', 'Reliably!', 'Conveniently!', 'Fast!'],
+  }[lang];
+  var phrase = words[0] + ' ' + words[1] + ' — ' + words.slice(2).join(' ');
   var label = { ro: 'Se încarcă', ru: 'Загрузка', en: 'Loading' }[lang];
+
+  var start = Date.now();
   var el = document.createElement('div');
   el.id = 'preloader';
+  if (reduced) el.className = 'is-static';
   el.setAttribute('role', 'status');
   el.setAttribute('aria-live', 'polite');
+  el.style.cssText = '--word-ms:' + WORD_MS + 'ms;--logo-at:' + LOGO_AT + 'ms;--logo-ms:' + LOGO_MS + 'ms;--total:' + MIN_MS + 'ms';
+  var wordsHtml = words.map(function (w, i) {
+    return '<span class="pre-word' + (i > 1 ? ' is-accent' : '') + '" style="--d:' + (WORD_START + i * WORD_MS) + 'ms">' + w + '</span>';
+  }).join('');
   el.innerHTML =
     '<div class="pre-stage">' +
-    '<div class="pre-logo">' + window.zonartLogo('full', { shine: true }) + '</div>' +
-    '<div class="pre-bar" aria-hidden="true"><span></span></div>' +
-    '<span class="visually-hidden">' + label + '</span>' +
+      '<div class="pre-center">' +
+        '<div class="pre-fog" aria-hidden="true"><i></i><i></i><i></i></div>' +
+        '<div class="pre-logo">' + window.zonartLogo('full', { shine: true }) + '</div>' +
+        '<div class="pre-words" aria-hidden="true">' + wordsHtml + '</div>' +
+      '</div>' +
+      '<p class="pre-static" aria-hidden="true">' + phrase + '</p>' +
+      '<div class="pre-bar" aria-hidden="true"><span></span></div>' +
+      '<span class="visually-hidden">' + label + '. ' + phrase + '</span>' +
     '</div>' +
     '<svg class="pre-arc" viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 190 Q 500 -40 1020 190" /></svg>';
   document.body.insertBefore(el, document.body.firstChild);
   doc.classList.add('is-preloading');
 
   var done = false;
+  function skip(e) {
+    // Tab оставляем для навигации; остальные клавиши и клик закрывают заставку
+    if (e && e.type === 'keydown' && e.key === 'Tab') return;
+    hide();
+  }
   function hide() {
     if (done) return;
     done = true;
+    document.removeEventListener('pointerdown', skip, true);
+    document.removeEventListener('keydown', skip, true);
     el.classList.add('is-done');
     doc.classList.remove('is-preloading');
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 700);
   }
+  document.addEventListener('pointerdown', skip, true);
+  document.addEventListener('keydown', skip, true);
   window.addEventListener('load', function () {
     setTimeout(hide, Math.max(0, MIN_MS - (Date.now() - start)));
   });

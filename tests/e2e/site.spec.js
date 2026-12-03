@@ -25,14 +25,46 @@ async function login(page, { email, password }) {
   await page.getByRole('button', { name: 'Войти', exact: true }).last().click();
 }
 
-test('прелоадер с логотипом показывается не меньше 1,8 с и исчезает', async ({ page, context }) => {
+test('прелоадер: слова по очереди, затем логотип из тумана, около 4,5 с', async ({ page, context }) => {
   await context.addInitScript(() => { sessionStorage.setItem('keep-preloader', '1'); sessionStorage.removeItem('zonart.preloaded'); });
   const t0 = Date.now();
   await page.goto('/');
+  const pre = page.locator('#preloader');
+  await expect(pre).toBeVisible();
+  await expect(pre.locator('.pre-word')).toHaveText(['Мы', 'работаем', 'Надежно!', 'Удобно!', 'Быстро!']);
+  // каждое слово по очереди становится видимым в центре
+  const opacity = (loc) => loc.evaluate((el) => Number(getComputedStyle(el).opacity));
+  for (const w of ['Мы', 'работаем', 'Надежно!', 'Удобно!', 'Быстро!']) {
+    await expect.poll(() => opacity(pre.locator('.pre-word', { hasText: w })), { timeout: 4000, intervals: [50] }).toBeGreaterThan(0.9);
+  }
+  // логотип появляется после слов
+  await expect.poll(() => opacity(pre.locator('.pre-logo')), { timeout: 3000, intervals: [50] }).toBeGreaterThan(0.95);
+  await expect(pre.locator('.logo--full')).toBeVisible();
+  await expect(pre).toHaveCount(0, { timeout: 8000 });
+  const total = Date.now() - t0;
+  expect(total).toBeGreaterThanOrEqual(4500);
+  expect(total).toBeLessThan(8000);
+});
+
+test('прелоадер можно пропустить кликом', async ({ page, context }) => {
+  await context.addInitScript(() => { sessionStorage.setItem('keep-preloader', '1'); sessionStorage.removeItem('zonart.preloaded'); });
+  await page.goto('/');
   await expect(page.locator('#preloader')).toBeVisible();
-  await expect(page.locator('#preloader .logo--full')).toBeVisible();
-  await expect(page.locator('#preloader')).toHaveCount(0, { timeout: 7000 });
-  expect(Date.now() - t0).toBeGreaterThanOrEqual(1800);
+  const t0 = Date.now();
+  await page.mouse.click(10, 10);
+  await expect(page.locator('#preloader')).toHaveCount(0, { timeout: 2000 });
+  expect(Date.now() - t0).toBeLessThan(2000);
+});
+
+test('прелоадер при «уменьшить движение»: статичная надпись и короткий показ', async ({ page, context }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await context.addInitScript(() => { sessionStorage.setItem('keep-preloader', '1'); sessionStorage.removeItem('zonart.preloaded'); });
+  const t0 = Date.now();
+  await page.goto('/');
+  await expect(page.locator('#preloader.is-static .pre-static')).toHaveText('Мы работаем — Надежно! Удобно! Быстро!');
+  await expect(page.locator('#preloader .pre-words')).toBeHidden();
+  await expect(page.locator('#preloader')).toHaveCount(0, { timeout: 5000 });
+  expect(Date.now() - t0).toBeLessThan(4000);
 });
 
 test('главная: слайдер из 6 слайдов, стрелки, точки, карточки', async ({ page }) => {
