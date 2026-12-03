@@ -8,7 +8,37 @@
 
 Архив для выгрузки собирается командой `npm run release` → `release/zonart-imobiliare-<версия>.zip`. В нём только файлы сайта: без тестов, `node_modules`, `.env` и резервных копий. Зависимости хостинг ставит сам командой `npm ci --omit=dev`.
 
-Ниже три варианта — выберите один.
+Ниже варианты — выберите один. **Сейчас сайт работает по варианту 0 (Neon).**
+
+---
+
+## Вариант 0. Всё в Neon: база и сайт (работает сейчас)
+
+Адрес сайта: **https://br-summer-forest-bdqym015-zonart.compute.c-8.us-east-2.aws.neon.tech**
+
+- База — Neon Postgres, проект `curly-feather-56712426`, ветка `production` (AWS us-east-2).
+- Сайт — Neon Function `zonart` в том же регионе (описана в `neon.ts`). Внутри — то же Express-приложение:
+  `src/neon-function.js` поднимает его и передаёт ему запросы. Миграции применяются сами при старте.
+- Фото обрабатывает `sharp` в сборке WebAssembly: родная сборка не помещается в лимит Neon (архив до 10 МБ).
+
+**Обновить сайт** после изменений в коде (в папке проекта, нужен Node.js 22+):
+```bash
+npx neon@latest login
+```
+```bash
+npm install && npm run deploy:neon
+```
+`deploy:neon` собирает `dist/neon` и выполняет `neon deploy --env .env`. Секрет `SESSION_SECRET` уже сохранён в Neon;
+новый можно задать строкой `ZONART_SESSION_SECRET=...` в `.env`. Вход через Google — `GOOGLE_CLIENT_ID` и `GOOGLE_CLIENT_SECRET`
+в `.env`, затем `npm run deploy:neon` (и адрес сайта в *Authorized JavaScript origins* в Google Cloud Console).
+
+**Логи:** `npx neon@latest logs query --branch production --source function --since 1h`
+
+**Свой домен:** https://neon.com/docs/compute/functions/custom-domains — после подключения задайте `APP_URL=https://ваш-домен`
+через `npx neon@latest functions deploy zonart --src dist/neon --no-bundle --env APP_URL=https://ваш-домен`.
+
+**Ограничения:** функция засыпает без посетителей (первый заход после паузы — на пару секунд дольше);
+лимит заявок с одного IP считается приблизительно — Neon не гарантирует настоящий IP посетителя.
 
 ---
 

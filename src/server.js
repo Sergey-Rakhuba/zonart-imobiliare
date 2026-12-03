@@ -1,21 +1,11 @@
 import { config } from './config.js';
-import { pool, directPool, closeDirect } from './db.js';
-import { migrate } from './lib/migrate.js';
-import { ensureAdmin } from './lib/bootstrap.js';
+import { pool } from './db.js';
+import { prepareDatabase } from './lib/startup.js';
 import { purgeExpiredSessions } from './lib/sessions.js';
 import { createApp } from './app.js';
-import { seed } from './lib/seed.js';
 
 async function main() {
-  const migrator = directPool();
-  try {
-    await migrate(migrator);
-  } finally {
-    await closeDirect(migrator);
-  }
-  await ensureAdmin();
-  // SEED_DEMO=1 — заполнить демо-данными при старте (повторный запуск ничего не дублирует)
-  if (process.env.SEED_DEMO === '1') await seed();
+  await prepareDatabase();
   const app = createApp();
   const server = app.listen(config.port, () => {
     console.log(`ZONART IMOBILIARE запущен: ${config.appUrl} (порт ${config.port}, режим ${config.env})`);

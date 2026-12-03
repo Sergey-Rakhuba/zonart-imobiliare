@@ -93,7 +93,7 @@ docker compose exec app node scripts/seed.js
 | Роль | Email | Пароль |
 |---|---|---|
 | Администратор | из `ADMIN_EMAIL` в `.env` | из `ADMIN_PASSWORD` |
-| Агент | `agent@zonart.md` | `Agent2026!` |
+| Агент | `agent@zonart.md` | `Agent2026!` (на сайте в Neon пароль другой) |
 
 Директора и других агентов создаёт администратор в админ-панели (вкладка «Пользователи»). Обычный пользователь регистрируется сам на странице «Войти».
 
@@ -106,6 +106,7 @@ docker compose exec app node scripts/seed.js
 | `npm run build` | проверка перед выкладкой: синтаксис всех JS, загрузка модулей сервера, порядок миграций (сборки у сайта нет) |
 | `npm run migrate` | применить миграции из `migrations/` (для Neon — по `DATABASE_URL_UNPOOLED`) |
 | `npm run seed` | демо-данные: агент, 9 объектов с фото, 6 слайдов, тексты (повторный запуск ничего не дублирует) |
+| `npm run deploy:neon` | собрать `dist/neon` и выложить сайт в Neon Function (`neon deploy`) |
 | `npm run release` | архив для выгрузки на хостинг: `release/zonart-imobiliare-<версия>.zip` (см. [DEPLOY.md](DEPLOY.md)) |
 | `npm run backup` | резервная копия всей БД в `backups/zonart-<дата>.json.gz` (фото внутри, в base64) |
 | `npm test` | API-тесты (`node --test`) на отдельной базе `<имя_БД>_test` |
@@ -133,6 +134,8 @@ docker compose exec app node scripts/seed.js
 8. Перезапустите сервер. На странице «Войти» появится кнопка Google. Без этих значений кнопка просто скрыта.
 
 ## Выгрузка на хостинг
+
+**Сейчас сайт работает в Neon:** https://br-summer-forest-bdqym015-zonart.compute.c-8.us-east-2.aws.neon.tech (база и сайт — в Neon, обновление — `npm run deploy:neon`, см. DEPLOY.md, вариант 0).
 
 Подробная инструкция — [DEPLOY.md](DEPLOY.md): Render + Neon, свой сервер с Docker и автоматическим HTTPS (`docker-compose.prod.yml` + Caddy) или хостинг с cPanel. Архив для выгрузки собирается командой `npm run release`.
 
