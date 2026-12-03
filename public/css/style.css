@@ -334,7 +334,7 @@ p { margin: 0 0 1em; }
 .btn.is-busy::before { content: ''; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.field { display: grid; gap: 6px; margin-bottom: 16px; }
+.field { display: grid; gap: 6px; margin-bottom: 16px; align-content: start; }
 .field > label, .field > .label { font-size: .85rem; font-weight: 600; color: var(--text-2); }
 .field .req { color: var(--accent); margin-left: 2px; }
 .input, .select, .textarea {

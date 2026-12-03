@@ -223,6 +223,17 @@ test('кабинет агента: заявка → календарь → пе�
   await ev.click();
   await page.getByRole('dialog').getByRole('tab', { name: 'Перенести' }).click();
   await page.getByRole('dialog').locator('textarea[name="reason"]').fill('Клиент задерживается');
+  // на вчера перенести нельзя: в календаре нет прошлых дат, а введённую вручную форма отклоняет
+  const mv = page.getByRole('dialog').locator('#ev-move');
+  const today = new Date();
+  const iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  await expect(mv.locator('input[name="date"]')).toHaveAttribute('min', iso(today));
+  const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
+  await mv.locator('input[name="date"]').fill(iso(yesterday));
+  await mv.getByRole('button', { name: /Перенести \(перенос №1\)/ }).click();
+  await expect(mv.locator('.field.has-error .field-error')).toHaveText('Нельзя перенести на прошедшие дату и время');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await mv.locator('input[name="date"]').fill(ymd);
   await page.getByRole('dialog').locator('input[name="time"]').fill('19:30');
   await page.getByRole('dialog').getByRole('button', { name: /Перенести \(перенос №1\)/ }).click();
   await expect(page.locator('.cal-ev', { hasText: 'перенос №1' })).toBeVisible();

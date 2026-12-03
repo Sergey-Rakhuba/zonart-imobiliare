@@ -195,6 +195,8 @@ router.post('/events/:id/reschedule', async (req, res, next) => {
     const duration = req.body?.duration_min ? toInt(req.body.duration_min, { min: 5, max: 1440 }) : ev.duration_min;
     const fields = {};
     if (!start) fields.starts_at = 'required';
+    // Перенос возможен только в будущее: время сравнивается по часам сервера
+    else if (start.getTime() <= Date.now()) fields.starts_at = 'reschedule_past';
     if (!reason) fields.reason = 'comment_required';
     if (!duration) fields.duration_min = 'invalid';
     if (Object.keys(fields).length) return sendError(req, res, 422, 'invalid', fields);

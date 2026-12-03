@@ -27,9 +27,9 @@ async function renderTasks() {
   p.querySelectorAll('[data-lead]').forEach((b) => b.addEventListener('click', () => openLead(items.find((x) => String(x.id) === b.dataset.lead))));
 }
 
-function dateInputs({ date = '', time = '10:00', duration = 60 } = {}) {
+function dateInputs({ date = '', time = '10:00', duration = 60, minDate = '' } = {}) {
   return `<div class="grid-3">
-    <div class="field"><label for="ev-date">${esc(t('ag.date'))}<span class="req">*</span></label><input class="input" id="ev-date" name="date" type="date" required value="${esc(date)}"></div>
+    <div class="field"><label for="ev-date">${esc(t('ag.date'))}<span class="req">*</span></label><input class="input" id="ev-date" name="date" type="date" required value="${esc(date)}"${minDate ? ` min="${esc(minDate)}"` : ''}></div>
     <div class="field"><label for="ev-time">${esc(t('ag.time'))}<span class="req">*</span></label><input class="input" id="ev-time" name="time" type="time" required value="${esc(time)}"></div>
     <div class="field"><label for="ev-dur">${esc(t('ag.duration'))}<span class="req">*</span></label><input class="input" id="ev-dur" name="duration_min" type="number" min="5" max="1440" step="5" required value="${duration}"></div>
   </div>`;
@@ -193,6 +193,9 @@ async function openEvent(id) {
   const ev = await api('GET', `/api/agent/events/${id}`);
   const start = new Date(ev.starts_at);
   const closed = ev.status !== 'planned';
+  // Для переноса подставляем текущее время записи, а если оно уже прошло — ближайший следующий час
+  let moveDefault = start;
+  if (start.getTime() <= Date.now()) { moveDefault = new Date(); moveDefault.setMinutes(0, 0, 0); moveDefault.setHours(moveDefault.getHours() + 1); }
   const body = document.createElement('div');
   body.innerHTML = `
     <p><span class="badge k-${ev.kind}" style="background:var(--k);color:#1a1408">${esc(t(`kind.${ev.kind}`))}</span>
@@ -215,7 +218,7 @@ async function openEvent(id) {
         <div class="modal-actions"><button class="btn btn--ghost" type="button" data-result="failed">${esc(t('ag.failed'))}</button><button class="btn" type="button" data-result="done">${esc(t('ag.done'))}</button></div>
       </form>
       <form class="tab-panel" id="ev-move" novalidate hidden>
-        ${dateInputs({ date: isoDate(start), time: isoTime(start), duration: ev.duration_min })}
+        ${dateInputs({ date: isoDate(moveDefault), time: isoTime(moveDefault), duration: ev.duration_min, minDate: isoDate(new Date()) })}
         <div class="field"><label for="em-reason">${esc(t('ag.reason'))}<span class="req">*</span></label><textarea class="textarea" id="em-reason" name="reason" required maxlength="2000"></textarea></div>
         <div class="modal-actions"><button class="btn" type="submit">${esc(t('ag.reschedule'))} (${esc(t('ag.reschedule_n'))}${ev.reschedule_count + 1})</button></div>
       </form>`}`;
@@ -242,6 +245,8 @@ async function openEvent(id) {
     clearErrors(mf);
     const errs = {};
     const s = startsAt(mf, errs);
+    // Прошедшие дата и время запрещены: ошибку показываем у даты, а если выбрана сегодняшняя дата — у времени
+    if (s && new Date(s).getTime() <= Date.now()) errs[mf.date.value === isoDate(new Date()) ? 'time' : 'date'] = t('ag.past_time');
     if (!mf.reason.value.trim()) errs.reason = t('f.required');
     if (Object.keys(errs).length) return Object.entries(errs).forEach(([k, v]) => setFieldError(mf, k, v));
     try {
@@ -249,6 +254,8 @@ async function openEvent(id) {
       m.close();
       renderCalendar();
     } catch (err) {
+      // ответ сервера про время относится к полю «Время»
+      if (err.fields?.starts_at) { err.fields.time = err.fields.starts_at; delete err.fields.starts_at; }
       showErrors(mf, err);
     }
   });

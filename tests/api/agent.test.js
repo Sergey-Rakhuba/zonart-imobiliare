@@ -102,6 +102,27 @@ describe('задачи и календарь', () => {
     assert.equal((await agentB.get(`/api/agent/events/${evId}`)).status, 403);
   });
 
+  test('перенос на прошедшие дату и время запрещён, запись не меняется', async () => {
+    const id = await lead('presentation', 'Past Check');
+    const start = new Date(Date.now() + 2 * 864e5).toISOString();
+    const evId = (await agentA.post(`/api/agent/leads/${id}/schedule`, { comment: 'Показ', starts_at: start, duration_min: 30 })).body.event_id;
+    for (const past of [new Date(Date.now() - 864e5), new Date(Date.now() - 60e3), new Date(Date.now() - 1000)]) {
+      const r = await agentA.post(`/api/agent/events/${evId}/reschedule`, { starts_at: past.toISOString(), reason: 'Клиент просит раньше' });
+      assert.equal(r.status, 422);
+      assert.equal(r.body.fields.starts_at, 'Нельзя перенести на прошедшие дату и время');
+    }
+    const ev = (await agentA.get(`/api/agent/events/${evId}`)).body;
+    assert.equal(ev.reschedule_count, 0);
+    assert.equal(ev.reschedules.length, 0);
+    assert.equal(new Date(ev.starts_at).toISOString(), start);
+    const logs = await lastAudit(ctx.query, `entity='calendar_event' AND entity_id=$1 AND action='RESCHEDULE'`, [String(evId)]);
+    assert.equal(logs.length, 0);
+    // в будущее — можно
+    const ok = await agentA.post(`/api/agent/events/${evId}/reschedule`, { starts_at: new Date(Date.now() + 5 * 60e3).toISOString(), reason: 'Клиент просит раньше' });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.reschedule_count, 1);
+  });
+
   test('отклонение заявки с обязательным комментарием', async () => {
     const id = await lead('consultation');
     assert.equal((await agentA.post(`/api/agent/leads/${id}/reject`, {})).status, 422);

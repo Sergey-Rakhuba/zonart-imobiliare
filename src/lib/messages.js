@@ -32,6 +32,7 @@ const M = {
   },
   invalid: { ro: 'Date invalide', ru: 'Некорректные данные', en: 'Invalid data' },
   comment_required: { ro: 'Comentariul este obligatoriu', ru: 'Комментарий обязателен', en: 'A comment is required' },
+  reschedule_past: { ro: 'Nu se poate muta pe o dată și oră din trecut', ru: 'Нельзя перенести на прошедшие дату и время', en: 'You can\'t reschedule to a past date and time' },
   closed: { ro: 'Înregistrarea este închisă și nu poate fi modificată', ru: 'Запись закрыта, изменить её нельзя', en: 'The entry is closed and cannot be changed' },
   already_processed: { ro: 'Cererea este deja procesată', ru: 'Заявка уже обработана', en: 'The request has already been processed' },
   photo_type: { ro: 'Doar JPG, PNG sau WebP', ru: 'Только JPG, PNG или WebP', en: 'Only JPG, PNG or WebP' },
