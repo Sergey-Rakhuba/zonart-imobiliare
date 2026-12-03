@@ -1,12 +1,16 @@
+import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { tx } from '../db.js';
 import { audit } from './audit.js';
 import { hashPassword } from './passwords.js';
 import { listingArt } from './seed-art.js';
 
+// На боевом сервере известный всем демо-пароль недопустим: если SEED_AGENT_PASSWORD не задан,
+// генерируется случайный и один раз печатается в лог при создании агентов.
+const PROD_RANDOM_PASSWORD = process.env.NODE_ENV === 'production' && !process.env.SEED_AGENT_PASSWORD;
 export const DEMO_AGENT = {
   email: process.env.SEED_AGENT_EMAIL || 'agent@zonart.md',
-  password: process.env.SEED_AGENT_PASSWORD || 'Agent2026!',
+  password: process.env.SEED_AGENT_PASSWORD || (PROD_RANDOM_PASSWORD ? `Z${crypto.randomBytes(9).toString('base64url')}7` : 'Agent2026!'),
   full_name: 'Elena Rusu',
   phone: '69000001',
 };
@@ -148,7 +152,7 @@ export async function seed({ log = console.log } = {}) {
         [a.email, a.full_name, hash, a.phone]);
       agentIds.push(rows[0].id);
       await audit(db, null, { actor: sys, action: 'CREATE', entity: 'user', entityId: rows[0].id, field: 'role', newValue: 'agent (seed)' });
-      log(`[seed] создан демо-агент ${a.email}`);
+      log(`[seed] создан демо-агент ${a.email}${PROD_RANDOM_PASSWORD ? ` — пароль: ${a.password} (сохраните его; ненужных демо-агентов можно заблокировать в админке)` : ''}`);
     }
     const agentId = agentIds[0];
 

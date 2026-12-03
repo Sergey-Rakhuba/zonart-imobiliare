@@ -6,7 +6,11 @@ const isProd = env.NODE_ENV === 'production';
 
 let sessionSecret = env.SESSION_SECRET;
 if (!sessionSecret) {
-  if (isProd) throw new Error('SESSION_SECRET обязателен в production');
+  if (isProd) {
+    console.error('Не задан SESSION_SECRET. На боевом сервере он обязателен: добавьте в переменные окружения длинную случайную строку,');
+    console.error('например результат команды: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"');
+    process.exit(1);
+  }
   // В разработке генерируем временный секрет: после перезапуска CSRF-токены просто обновятся.
   sessionSecret = crypto.randomBytes(32).toString('hex');
 }

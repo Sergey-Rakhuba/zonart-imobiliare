@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
+import { query } from './db.js';
 import { sendError, HttpError } from './lib/messages.js';
 import { auditDenied } from './lib/audit.js';
 import { attachUser, csrf, apiLimiter } from './middleware/security.js';
@@ -60,7 +61,15 @@ export function createApp() {
   app.use(express.json({ limit: '200kb' }));
   app.use(attachUser);
 
-  app.get('/healthz', (_req, res) => res.json({ ok: true }));
+  // Проверка для хостинга: сервер жив и база отвечает
+  app.get('/healthz', async (_req, res) => {
+    try {
+      await query('SELECT 1');
+      res.set('Cache-Control', 'no-store').json({ ok: true });
+    } catch {
+      res.status(503).set('Cache-Control', 'no-store').json({ ok: false, db: 'unavailable' });
+    }
+  });
 
   // ---- API ----
   const api = express.Router();

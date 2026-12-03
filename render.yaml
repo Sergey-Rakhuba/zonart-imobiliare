@@ -1,0 +1,36 @@
+# Render Blueprint: Dashboard → New → Blueprint → выбрать этот репозиторий.
+# База данных — Neon (https://neon.tech): строку подключения вставить в DATABASE_URL при создании.
+services:
+  - type: web
+    name: zonart-imobiliare
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      # 1 — один раз заполнить сайт демо-данными (пароль демо-агентов появится в логах), потом можно вернуть 0
+      - key: SEED_DEMO
+        value: "1"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false

@@ -105,6 +105,7 @@ docker compose exec app node scripts/seed.js
 | `npm start` | сервер |
 | `npm run migrate` | применить миграции из `migrations/` |
 | `npm run seed` | демо-данные: агент, 9 объектов с фото, 6 слайдов, тексты (повторный запуск ничего не дублирует) |
+| `npm run release` | архив для выгрузки на хостинг: `release/zonart-imobiliare-<версия>.zip` (см. [DEPLOY.md](DEPLOY.md)) |
 | `npm run backup` | резервная копия всей БД в `backups/zonart-<дата>.json.gz` (фото внутри, в base64) |
 | `npm test` | API-тесты (`node --test`) на отдельной базе `<имя_БД>_test` |
 | `npm run test:e2e` | браузерные тесты Playwright: компьютер 1440 px и телефон 390 px |
@@ -130,22 +131,9 @@ docker compose exec app node scripts/seed.js
    ```
 8. Перезапустите сервер. На странице «Войти» появится кнопка Google. Без этих значений кнопка просто скрыта.
 
-## Перенос в облако (Render + Neon)
+## Выгрузка на хостинг
 
-1. **Neon**: создайте проект, скопируйте строку подключения (`postgres://…?sslmode=require`).
-2. **Render** → New → Web Service → этот репозиторий. Build command: `npm ci --omit=dev`, start command: `npm start`.
-3. Переменные окружения на Render:
-   - `NODE_ENV=production`
-   - `DATABASE_URL` — строка из Neon
-   - `SESSION_SECRET` — длинная случайная строка
-   - `APP_URL=https://<ваш-сервис>.onrender.com`
-   - `TRUST_PROXY=1`
-   - `ADMIN_EMAIL`, `ADMIN_PASSWORD`
-   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — при необходимости
-   - `SEED_DEMO=1` — только для первого запуска с демо-данными
-4. Добавьте адрес Render в *Authorized JavaScript origins* в Google Cloud Console.
-
-Перенос существующих данных: `npm run backup` локально сохраняет всё в один файл; для переноса в Neon удобнее `pg_dump` / `pg_restore`.
+Подробная инструкция — [DEPLOY.md](DEPLOY.md): Render + Neon, свой сервер с Docker и автоматическим HTTPS (`docker-compose.prod.yml` + Caddy) или хостинг с cPanel. Архив для выгрузки собирается командой `npm run release`.
 
 ## Структура
 

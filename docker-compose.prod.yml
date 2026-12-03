@@ -1,0 +1,54 @@
+# Боевой запуск на своём сервере (VPS) с автоматическим HTTPS через Caddy.
+#   1) cp .env.production.example .env  и заполнить значения (DOMAIN, пароли, SESSION_SECRET)
+#   2) docker compose -f docker-compose.prod.yml up -d --build
+# Домен должен уже указывать на IP сервера (A-запись), порты 80 и 443 — открыты.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: zonart
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env}
+      POSTGRES_DB: zonart
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zonart -d zonart"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: always
+
+  app:
+    build: .
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      TRUST_PROXY: "1"
+      APP_URL: https://${DOMAIN:?Задайте DOMAIN в .env}
+      DATABASE_URL: postgres://zonart:${POSTGRES_PASSWORD}@db:5432/zonart
+      DATABASE_SSL: "0"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: always
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: always
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
