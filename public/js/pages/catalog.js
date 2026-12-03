@@ -1,4 +1,4 @@
-import { boot, api, t, esc, $, cardHtml, reveal, onLangChange, qs, renderChrome, initials } from '../core.js';
+import { boot, api, t, esc, $, cardHtml, reveal, onLangChange, qs, renderChrome, initials, socialLinks } from '../core.js';
 
 const form = $('#filters');
 let districts = [];
@@ -60,7 +60,8 @@ function agentBanner() {
   box.innerHTML = `<div class="agent-mono" aria-hidden="true">${esc(initials(a.full_name))}</div>
     <div class="agent-banner-text"><div class="muted">${esc(t('ag.role'))}</div>
       <div class="agent-banner-name">${esc(a.full_name)}</div>
-      ${phone ? `<a href="tel:${esc(phone.replace(/\s/g, ''))}">${esc(phone)}</a>` : ''}</div>
+      ${phone ? `<a href="tel:${esc(phone.replace(/\s/g, ''))}">${esc(phone)}</a>` : ''}
+      ${socialLinks(a.socials, a.full_name, 'socials socials--sm')}</div>
     <div class="agent-banner-links"><a href="/agents.html">${esc(t('ag.all_agents'))}</a>
       <a href="/catalog.html">${esc(t('ag.all_listings'))}</a></div>`;
 }

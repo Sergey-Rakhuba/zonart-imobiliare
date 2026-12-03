@@ -74,7 +74,9 @@ describe('админка', () => {
     const d = await admin.get('/api/admin/db');
     assert.ok(d.body.size.bytes > 0);
     assert.ok(d.body.tables.find((t) => t.table === 'listings').rows >= 9);
-    assert.equal(d.body.migrations.length, 2);
+    // все файлы из migrations/ применены
+    const files = (await import('node:fs')).readdirSync(new URL('../../migrations/', import.meta.url)).filter((f) => /^\d+_.+\.sql$/.test(f));
+    assert.equal(d.body.migrations.length, files.length);
     const b = await admin.agent.get('/api/admin/db/backup').buffer(true).parse((res, cb) => { const ch = []; res.on('data', (x) => ch.push(x)); res.on('end', () => cb(null, Buffer.concat(ch))); });
     assert.equal(b.status, 200);
     const json = JSON.parse(zlib.gunzipSync(b.body).toString());

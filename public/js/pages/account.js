@@ -1,6 +1,6 @@
 import {
   boot, api, t, loc, esc, $, state, tabs, phoneField, phoneValid, showErrors, clearErrors, setFieldError, busy, toast, money, fmtDate,
-  countryByCode, pwToggle, ICONS, onLangChange,
+  countryByCode, pwToggle, ICONS, onLangChange, SOCIAL_NETWORKS,
 } from '../core.js';
 
 const loaders = {
@@ -80,6 +80,30 @@ async function renderPurchases() {
     : `<div class="empty">${esc(t('acc.empty_purch'))}</div>`;
 }
 
+const SOCIAL_PH = {
+  facebook: 'facebook.com/…', instagram: '@…', tiktok: '@…', telegram: '@… / +373 …', whatsapp: '+373 …', viber: '+373 …',
+};
+
+/** Сохранённая ссылка → то, что агент привык видеть: номер телефона для мессенджеров, иначе ссылка. */
+function socialInputValue(net, url) {
+  if (!url) return '';
+  if (net === 'whatsapp') return url.replace(/^https:\/\/wa\.me\//, '+');
+  if (net === 'viber') return url.replace(/^viber:\/\/chat\?number=%2B/, '+');
+  if (net === 'telegram') return url.replace(/^https:\/\/t\.me\/(?!\+)/, '@').replace(/^https:\/\/t\.me\//, '');
+  return url;
+}
+
+function socialsFieldset(socials) {
+  return `<fieldset class="socials-edit">
+    <legend>${esc(t('f.socials'))}</legend>
+    <p class="hint">${esc(t('f.socials_hint'))}</p>
+    <div class="grid-2">${SOCIAL_NETWORKS.map(([k, label]) => `<div class="field">
+      <label for="pf-soc-${k}"><span class="soc-label">${ICONS[k]}${esc(label)}</span></label>
+      <input class="input" id="pf-soc-${k}" name="socials.${k}" value="${esc(socialInputValue(k, socials[k]))}" maxlength="300"
+        placeholder="${esc(SOCIAL_PH[k])}" autocomplete="off" spellcheck="false"></div>`).join('')}</div>
+  </fieldset>`;
+}
+
 async function renderProfile() {
   const u = state.user;
   const p = $('#p-profile');
@@ -93,6 +117,7 @@ async function renderProfile() {
       <div class="field"><label>${esc(t('f.email'))}</label><input class="input" value="${esc(u.email)}" disabled></div>
       ${phoneField({ value: u.phone || '', country: u.phone_code ? countryByCode(u.phone_code) : 'MD' })}
       <div class="field"><label for="pf-social">${esc(t('f.social'))}</label><input class="input" id="pf-social" name="social" value="${esc(u.social)}" maxlength="200" placeholder="${esc(t('f.social_ph'))}"></div>
+      ${u.role === 'agent' ? socialsFieldset(u.socials || {}) : ''}
       <button class="btn" type="submit">${esc(t('f.save'))}</button>
     </form>
     <form class="panel" id="pw-form" novalidate>
@@ -110,6 +135,10 @@ async function renderProfile() {
     clearErrors(form);
     const d = Object.fromEntries(new FormData(form).entries());
     if (!phoneValid(d.phone_country, d.phone)) return setFieldError(form, 'phone', t('f.phone_bad'));
+    // Поля socials.* → объект socials (сервер вернёт ошибки с теми же именами полей)
+    const soc = {};
+    for (const k of Object.keys(d)) if (k.startsWith('socials.')) { soc[k.slice(8)] = d[k]; delete d[k]; }
+    if (Object.keys(soc).length) d.socials = soc;
     const btn = form.querySelector('[type=submit]');
     busy(btn, true);
     try {

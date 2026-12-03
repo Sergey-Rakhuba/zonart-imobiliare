@@ -5,6 +5,7 @@ import { sendError } from '../lib/messages.js';
 import { hashPassword, verifyPassword } from '../lib/passwords.js';
 import { cleanStr, toInt, validatePassword, validatePhoneFields } from '../lib/validate.js';
 import { requireAuth } from '../middleware/security.js';
+import { normalizeSocials, NETWORKS } from '../lib/socials.js';
 import { publicUser } from './auth.js';
 
 export const router = express.Router();
@@ -36,14 +37,30 @@ router.patch('/profile', async (req, res, next) => {
     if (b.lang !== undefined) {
       if (!['ro', 'ru', 'en'].includes(b.lang)) fields.lang = 'invalid'; else next_.lang = b.lang;
     }
+    // Соцсети показываются в публичной карточке агента, поэтому их задают только агенты
+    let socials = null;
+    if (b.socials !== undefined && req.user.role === 'agent') {
+      const r = normalizeSocials(b.socials, req.user.socials || {});
+      Object.assign(fields, r.fields);
+      socials = r.value;
+    }
     if (Object.keys(fields).length) return sendError(req, res, 422, 'invalid', fields);
     const keys = Object.keys(next_);
-    if (!keys.length) return res.json({ ok: true });
+    if (!keys.length && !socials) return res.json({ ok: true });
     await tx(async (db) => {
-      const before = (await db.query(`SELECT ${keys.join(',')} FROM users WHERE id=$1 FOR UPDATE`, [req.user.id])).rows[0];
-      const sets = keys.map((k, i) => `${k}=$${i + 2}`).join(', ');
-      await db.query(`UPDATE users SET ${sets}, updated_at=now() WHERE id=$1`, [req.user.id, ...keys.map((k) => next_[k])]);
-      await auditDiff(db, req, { entity: 'user', entityId: req.user.id, before, after: next_ });
+      const cols = socials ? [...keys, 'socials'] : keys;
+      const before = (await db.query(`SELECT ${cols.join(',')} FROM users WHERE id=$1 FOR UPDATE`, [req.user.id])).rows[0];
+      if (keys.length) {
+        const sets = keys.map((k, i) => `${k}=$${i + 2}`).join(', ');
+        await db.query(`UPDATE users SET ${sets}, updated_at=now() WHERE id=$1`, [req.user.id, ...keys.map((k) => next_[k])]);
+        await auditDiff(db, req, { entity: 'user', entityId: req.user.id, before, after: next_, fields: keys });
+      }
+      if (socials) {
+        await db.query('UPDATE users SET socials=$2::jsonb, updated_at=now() WHERE id=$1', [req.user.id, JSON.stringify(socials)]);
+        // В журнал — по строке на каждую изменённую сеть
+        const flat = (o) => Object.fromEntries(NETWORKS.map((n) => [`socials.${n}`, o?.[n] ?? null]));
+        await auditDiff(db, req, { entity: 'user', entityId: req.user.id, before: flat(before.socials), after: flat(socials) });
+      }
     });
     res.json({ ok: true });
   } catch (err) {

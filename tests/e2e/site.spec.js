@@ -296,6 +296,67 @@ test('«Агенты» в меню → карточки агентов → ко�
   await noHorizontalScroll(page);
 });
 
+test('карточка объекта: название на одном языке → автоперевод на другие; ручной текст не перезаписывается', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'форма агента проверяется на десктопе');
+  // Сервис перевода подменён: проверяем поведение формы, а не MyMemory
+  const calls = [];
+  await page.route('**/api/agent/translate', async (route) => {
+    const b = route.request().postDataJSON();
+    calls.push(b);
+    const [field, text] = Object.entries(b.fields)[0];
+    const translations = Object.fromEntries(b.to.map((l) => [l, { [field]: `${l.toUpperCase()}: ${text}` }]));
+    await route.fulfill({ json: { translations } });
+  });
+  await login(page, AGENT);
+  await expect(page).toHaveURL(/agent\.html/);
+  await page.getByRole('tab', { name: 'Мои карточки' }).click();
+  await page.getByRole('button', { name: 'Новая карточка' }).click();
+  const dlg = page.getByRole('dialog');
+  await expect(dlg.locator('.tr-lead')).toBeVisible();
+
+  await dlg.locator('#le-title_ro').fill('Apartament cu 2 camere');
+  await dlg.locator('#le-title_ro').press('Tab');
+  await expect(dlg.locator('#le-title_ru')).toHaveValue('RU: Apartament cu 2 camere');
+  await expect(dlg.locator('#le-title_en')).toHaveValue('EN: Apartament cu 2 camere');
+  await expect(dlg.locator('#le-title_ru').locator('xpath=..').locator('.tr-note')).toContainText('Автоперевод с RO');
+
+  // агент поправил английский вручную → при новом изменении RO английский не трогается
+  await dlg.locator('#le-title_en').fill('Two-room apartment');
+  await dlg.locator('#le-title_ro').fill('Apartament cu 3 camere');
+  await dlg.locator('#le-title_ro').press('Tab');
+  await expect(dlg.locator('#le-title_ru')).toHaveValue('RU: Apartament cu 3 camere');
+  await expect(dlg.locator('#le-title_en')).toHaveValue('Two-room apartment');
+  expect(calls.at(-1).to).toEqual(['ru']);
+
+  // кнопка «Перевести» у поля — перевод во все языки, включая исправленный вручную
+  await dlg.locator('#le-description_ru').fill('Светлая квартира у парка');
+  await dlg.locator('.field', { has: page.locator('#le-description_ru') }).getByRole('button', { name: /Перевести/ }).click();
+  await expect(dlg.locator('#le-description_ro')).toHaveValue('RO: Светлая квартира у парка');
+  await expect(dlg.locator('#le-description_en')).toHaveValue('EN: Светлая квартира у парка');
+});
+
+test('агент добавляет соцсети в профиле → иконки в его карточке на странице «Агенты»', async ({ page, isMobile }) => {
+  await login(page, AGENT);
+  await expect(page).toHaveURL(/agent\.html/);
+  await page.goto('/account.html');
+  const form = page.locator('#profile-form');
+  await form.locator('input[name="socials.instagram"]').fill('@zonart.e2e');
+  await form.locator('input[name="socials.whatsapp"]').fill('+373 69 000 222');
+  await form.locator('input[name="socials.facebook"]').fill('https://evil.example/x');
+  await form.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(form.locator('.field.has-error input[name="socials.facebook"]')).toBeVisible();
+  await form.locator('input[name="socials.facebook"]').fill('');
+  await form.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(page.locator('.toast').last()).toContainText('Сохранено');
+
+  await page.goto('/agents.html');
+  const card = page.locator('.agent-card', { hasText: 'Elena Rusu' });
+  await expect(card.getByRole('link', { name: 'Instagram: Elena Rusu' })).toHaveAttribute('href', 'https://www.instagram.com/zonart.e2e');
+  await expect(card.getByRole('link', { name: 'WhatsApp: Elena Rusu' })).toHaveAttribute('href', 'https://wa.me/37369000222');
+  await expect(card.getByRole('link', { name: /Facebook/ })).toHaveCount(0);
+  if (isMobile) await noHorizontalScroll(page);
+});
+
 test('закрытые страницы без входа ведут на вход', async ({ page }) => {
   await page.goto('/agent.html');
   await expect(page).toHaveURL(/login\.html\?next=%2Fagent\.html/);

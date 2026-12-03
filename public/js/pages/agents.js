@@ -1,4 +1,4 @@
-import { boot, api, t, esc, $, reveal, onLangChange, initials, ICONS } from '../core.js';
+import { boot, api, t, esc, $, reveal, onLangChange, initials, ICONS, socialLinks } from '../core.js';
 
 let agents = null;
 let loadError = '';
@@ -20,6 +20,7 @@ function agentCard(a, i) {
       <div class="agent-mono" aria-hidden="true">${esc(initials(a.full_name))}</div>
       <h2 class="agent-name" id="ag-${a.id}">${esc(a.full_name)}</h2>
       <p class="agent-role">${esc(t('ag.role'))}</p>
+      ${socialLinks(a.socials, a.full_name, 'socials agent-socials')}
       <dl class="agent-stats">${stats}</dl>
       ${a.districts.length ? `<p class="agent-districts"><span class="muted">${esc(t('ag.districts'))}:</span> ${a.districts.map(esc).join(', ')}</p>` : ''}
       <div class="agent-actions">${action}

@@ -280,6 +280,91 @@ async function renderListings() {
   p.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => editListing(b.dataset.edit)));
 }
 
+// ======================= Автоперевод названия и описания =======================
+const TR_LANGS = ['ro', 'ru', 'en'];
+const TR_BASES = ['title', 'description'];
+
+function trNote(el, text) {
+  const field = el.closest('.field');
+  let note = field.querySelector('.tr-note');
+  if (!text) { note?.remove(); el.classList.remove('is-auto'); return; }
+  if (!note) { note = document.createElement('div'); note.className = 'tr-note'; note.setAttribute('aria-live', 'polite'); el.after(note); }
+  note.textContent = text;
+}
+
+/** Перевод поля base_from в другие языки. force — по кнопке: перезаписать и то, что агент написал сам. */
+async function autoTranslate(form, base, from, force) {
+  const src = form.elements[`${base}_${from}`];
+  const text = src.value.trim();
+  if (!text) { if (force) toast(t('tr.empty'), 'error'); return; }
+  const targets = TR_LANGS.filter((l) => l !== from)
+    .map((l) => ({ lang: l, el: form.elements[`${base}_${l}`] }))
+    .filter(({ el }) => force || !el.value.trim() || el.dataset.auto === '1');
+  if (!targets.length) return;
+  const seq = (form._trSeq = form._trSeq || {});
+  const my = (seq[base] = (seq[base] || 0) + 1);
+  const snapshot = new Map(targets.map(({ el }) => [el, el.value]));
+  targets.forEach(({ el }) => { el.classList.add('is-translating'); trNote(el, t('tr.busy')); });
+  const btns = form.querySelectorAll(`[data-tr-base="${base}"]`);
+  btns.forEach((b) => { b.disabled = true; });
+  try {
+    const r = await api('POST', '/api/agent/translate', { from, to: targets.map((x) => x.lang), fields: { [base]: text } });
+    if (seq[base] !== my) return; // пока ждали, агент изменил исходный текст — придёт новый перевод
+    for (const { lang, el } of targets) {
+      if (el.value !== snapshot.get(el)) { trNote(el, ''); continue; } // агент начал печатать сам — не трогаем
+      el.value = r.translations[lang][base];
+      el.dataset.auto = '1';
+      el.classList.add('is-auto');
+      el.closest('.field').classList.remove('has-error');
+      el.closest('.field').querySelector('.field-error')?.remove();
+      trNote(el, t('tr.done').replace('{lang}', from.toUpperCase()));
+    }
+  } catch (err) {
+    targets.forEach(({ el }) => trNote(el, el.dataset.auto === '1' ? t('tr.done').replace('{lang}', '?') : ''));
+    toast(err.message, 'error');
+  } finally {
+    targets.forEach(({ el }) => el.classList.remove('is-translating'));
+    btns.forEach((b) => { b.disabled = false; });
+  }
+}
+
+function setupAutoTranslate(form) {
+  const first = form.elements.title_ro.closest('.field');
+  const lead = document.createElement('p');
+  lead.className = 'hint tr-lead';
+  lead.textContent = t('tr.lead');
+  first.before(lead);
+  for (const base of TR_BASES) {
+    for (const lang of TR_LANGS) {
+      const el = form.elements[`${base}_${lang}`];
+      const label = form.querySelector(`label[for="${el.id}"]`);
+      const head = document.createElement('div');
+      head.className = 'field-head';
+      label.before(head);
+      head.append(label);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tr-btn';
+      btn.dataset.trBase = base;
+      btn.title = t('tr.btn_title');
+      btn.setAttribute('aria-label', `${t('tr.btn_title')} (${lang.toUpperCase()})`);
+      btn.textContent = t('tr.btn');
+      btn.addEventListener('click', () => autoTranslate(form, base, lang, true));
+      head.append(btn);
+      // Агент правит поле сам — оно больше не «автоматическое» и не будет перезаписано
+      el.addEventListener('input', () => {
+        el.dataset.edited = '1';
+        if (el.dataset.auto) { delete el.dataset.auto; trNote(el, ''); }
+      });
+      el.addEventListener('change', () => {
+        if (!el.dataset.edited) return;
+        delete el.dataset.edited;
+        autoTranslate(form, base, lang, false);
+      });
+    }
+  }
+}
+
 async function editListing(id) {
   const l = id ? await api('GET', `/api/agent/listings/${id}`) : { deal: 'sale', type: 'apartment', currency: 'EUR', status: 'hidden', photos: [] };
   const v = (k) => esc(l[k] ?? '');
@@ -321,6 +406,7 @@ async function editListing(id) {
       ${id ? `<button class="btn btn--quiet" type="button" data-del style="margin-right:auto;color:var(--danger)">${esc(t('ag.delete'))}</button>` : ''}
       <button class="btn" type="submit">${esc(t('f.save'))}</button>
     </div>`;
+  setupAutoTranslate(form);
   const m = modal({ title: id ? t('ag.edit_listing') : t('ag.new_listing'), body: form, wide: true, onClose: () => renderListings() });
   let listingId = id;
   const renderPhotos = (photos) => {

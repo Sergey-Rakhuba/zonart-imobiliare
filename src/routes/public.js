@@ -9,6 +9,7 @@ import { sendError } from '../lib/messages.js';
 import { cleanStr, toInt, toNum, EMAIL_RE } from '../lib/validate.js';
 import { normalizePhone } from '../../public/js/countries.js';
 import { leadLimiter, contactLimiter } from '../middleware/security.js';
+import { publicSocials } from '../lib/socials.js';
 
 export const router = express.Router();
 
@@ -108,7 +109,7 @@ router.get('/districts', async (_req, res, next) => {
  */
 async function publicAgents(extraWhere = '', params = []) {
   const { rows } = await query(
-    `SELECT u.id, u.full_name, u.phone_code, u.phone,
+    `SELECT u.id, u.full_name, u.phone_code, u.phone, u.socials,
        count(l.id)::int AS listings,
        (count(l.id) FILTER (WHERE l.deal = 'sale'))::int AS sale,
        (count(l.id) FILTER (WHERE l.deal = 'rent'))::int AS rent,
@@ -123,7 +124,7 @@ async function publicAgents(extraWhere = '', params = []) {
      WHERE u.role = 'agent' AND u.is_blocked = FALSE ${extraWhere}
      GROUP BY u.id
      ORDER BY count(l.id) DESC, u.full_name, u.id`, params);
-  return rows;
+  return rows.map((r) => ({ ...r, socials: publicSocials(r.socials) }));
 }
 
 router.get('/agents', async (_req, res, next) => {
@@ -151,11 +152,12 @@ router.get('/listings/:id', async (req, res, next) => {
     const id = toInt(req.params.id, { min: 1 });
     if (!id) return sendError(req, res, 404, 'not_found');
     const { rows } = await query(
-      `SELECT ${PUBLIC_COLS}, l.agent_id, u.full_name AS agent_name, u.phone_code AS agent_phone_code, u.phone AS agent_phone
+      `SELECT ${PUBLIC_COLS}, l.agent_id, u.full_name AS agent_name, u.phone_code AS agent_phone_code, u.phone AS agent_phone,
+         u.socials AS agent_socials
        FROM listings l JOIN users u ON u.id = l.agent_id WHERE l.id=$1 AND l.status='published'`, [id]);
     if (!rows[0]) return sendError(req, res, 404, 'not_found');
     const photos = await query('SELECT id, width, height FROM listing_photos WHERE listing_id=$1 ORDER BY sort, id', [id]);
-    const item = { ...rows[0], photos: photos.rows };
+    const item = { ...rows[0], agent_socials: publicSocials(rows[0].agent_socials), photos: photos.rows };
     if (req.user) {
       item.is_favorite = (await query('SELECT 1 FROM favorites WHERE user_id=$1 AND listing_id=$2', [req.user.id, id])).rowCount > 0;
       item.in_cart = (await query('SELECT 1 FROM cart_items WHERE user_id=$1 AND listing_id=$2', [req.user.id, id])).rowCount > 0;

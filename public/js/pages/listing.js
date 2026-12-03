@@ -1,6 +1,6 @@
 import {
   boot, api, t, loc, esc, $, $$, ICONS, money, modal, toast, phoneField, phoneValid, showErrors, clearErrors, setFieldError,
-  busy, state, onLangChange, qs, reveal, countryByCode, initials,
+  busy, state, onLangChange, qs, reveal, countryByCode, initials, socialLinks,
 } from '../core.js';
 
 const id = Number(qs().get('id'));
@@ -68,6 +68,7 @@ function render() {
             <div class="avatar" aria-hidden="true">${esc(initials(item.agent_name))}</div>
             <div><div class="muted small">${esc(t('lst.agent'))}</div><strong>${esc(item.agent_name || '')}</strong>
             ${item.agent_phone ? `<div><a href="tel:${esc(item.agent_phone_code + item.agent_phone)}">${esc(item.agent_phone_code)} ${esc(item.agent_phone)}</a></div>` : ''}
+            ${socialLinks(item.agent_socials, item.agent_name || '', 'socials socials--sm')}
             ${item.agent_id ? `<a class="agent-link-all" href="/catalog.html?agent=${item.agent_id}">${esc(t('lst.agent_all'))}</a>` : ''}</div>
           </div>
           ${loggedIn ? `<div class="side-actions" style="margin-top:16px">

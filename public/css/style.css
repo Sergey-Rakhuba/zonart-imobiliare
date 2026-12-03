@@ -750,3 +750,37 @@ html.is-leaving .site-main { opacity: 0; transform: translateY(-6px); transition
   .pre-shine { display: none; }
   @view-transition { navigation: none; }
 }
+
+/* ======================= Соцсети агента ======================= */
+.socials { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.soc {
+  width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+  color: var(--text-2, var(--text)); border: 1px solid var(--line-strong); background: transparent;
+  transition: color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+.soc:hover, .soc:focus-visible { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.soc svg { width: 18px; height: 18px; }
+.socials--sm { margin-top: 8px; gap: 6px; }
+.socials--sm .soc { width: 32px; height: 32px; }
+.socials--sm .soc svg { width: 16px; height: 16px; }
+.agent-socials { margin: 0 0 18px; }
+.agent-role:has(+ .agent-socials) { margin-bottom: 12px; }
+
+.socials-edit { border: 1px dashed var(--line-strong); border-radius: var(--radius-m); padding: 14px 16px 4px; margin: 6px 0 18px; }
+.socials-edit legend { padding: 0 8px; color: var(--accent); font-size: .9rem; }
+.socials-edit .hint { margin: 0 0 12px; }
+.soc-label { display: inline-flex; align-items: center; gap: 8px; }
+.soc-label svg { width: 16px; height: 16px; color: var(--accent); }
+
+/* ======================= Автоперевод в карточке объекта ======================= */
+.tr-lead { margin: 4px 0 14px; padding: 10px 14px; border-left: 2px solid var(--accent); background: var(--bg-elev); border-radius: 0 var(--radius-s) var(--radius-s) 0; }
+.field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.tr-btn {
+  font: inherit; font-size: .8rem; color: var(--accent); background: none; border: 0; padding: 2px 0; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; white-space: nowrap;
+}
+.tr-btn:hover { color: var(--accent-strong); }
+.tr-btn:disabled { opacity: .5; cursor: progress; }
+.tr-note { font-size: .8rem; color: var(--accent); }
+.input.is-auto, .textarea.is-auto { border-color: var(--accent); border-style: dashed; }
+.is-translating { opacity: .6; }

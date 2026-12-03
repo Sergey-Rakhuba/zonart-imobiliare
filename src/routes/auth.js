@@ -8,6 +8,7 @@ import { hashPassword, verifyPassword, dummyVerify } from '../lib/passwords.js';
 import { createSession, destroySession, loadSession, sha256 } from '../lib/sessions.js';
 import { validateRegistration, validatePhoneFields, cleanStr, EMAIL_RE } from '../lib/validate.js';
 import { authLimiter } from '../middleware/security.js';
+import { publicSocials } from '../lib/socials.js';
 
 export const router = express.Router();
 
@@ -16,6 +17,7 @@ export function publicUser(u) {
   return {
     id: u.id, email: u.email, full_name: u.full_name, role: u.role,
     phone_code: u.phone_code, phone: u.phone, social: u.social || '', lang: u.lang,
+    socials: publicSocials(u.socials),
     has_password: u.has_password, has_google: u.has_google,
   };
 }

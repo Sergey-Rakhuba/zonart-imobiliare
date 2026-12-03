@@ -319,7 +319,34 @@ export const ICONS = {
   heart: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/></svg>',
   phone: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 3.5h3.2l1.6 4.3-2.2 1.4a11 11 0 0 0 7.2 7.2l1.4-2.2 4.3 1.6V19a1.6 1.6 0 0 1-1.7 1.6A16.6 16.6 0 0 1 3.4 5.2 1.6 1.6 0 0 1 5 3.5Z"/></svg>',
   cart: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg>',
+  // Соцсети и мессенджеры — одноцветные знаки (currentColor), в стиле остальных иконок
+  facebook: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M13.6 21v-7.3h2.5l.4-3h-2.9V8.9c0-.8.3-1.4 1.5-1.4h1.5V4.8c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.2H8.2v3h2.5V21h2.9Z"/></svg>',
+  instagram: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg>',
+  tiktok: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M14.3 3h2.9c.3 2.1 1.6 3.5 3.6 3.7v3c-1.4 0-2.6-.4-3.6-1.1v6.1a5.4 5.4 0 1 1-5.4-5.4l.8.1v3.1a2.4 2.4 0 1 0 1.7 2.3V3Z"/></svg>',
+  telegram: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M21 4 3 11.2l5.6 2L18 7.5l-7.3 7.2.2 5.3 3-3.4 4.4 3.2L21 4Z"/></svg>',
+  whatsapp: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 20.5l1.3-3.9A8.5 8.5 0 1 1 8.2 19.4L4 20.5Z"/><path d="M9.3 8.4c.2-.4.4-.5.8-.5h.4c.2 0 .4.1.5.4l.6 1.5c.1.2 0 .5-.1.7l-.5.5c.6 1.1 1.4 2 2.5 2.5l.5-.5c.2-.2.5-.2.7-.1l1.5.6c.3.1.4.3.4.5v.4c0 .4-.1.6-.5.8-.6.4-1.3.5-2 .3-2.3-.7-4.2-2.6-4.9-4.9-.2-.7-.1-1.4.3-2Z" fill="currentColor" stroke="none"/></svg>',
+  viber: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c4.7 0 8 1.7 8 7.2 0 5.2-3 7-8 7h-1.1L7.8 20v-3.1C5 16 4 13.9 4 10.2 4 4.7 7.3 3 12 3Z"/><path d="M9.6 7.8c.2-.3.4-.4.7-.4h.3c.2 0 .3.1.4.3l.5 1.3c.1.2 0 .4-.1.6l-.4.4c.5 1 1.2 1.7 2.2 2.2l.4-.4c.2-.2.4-.2.6-.1l1.3.5c.2.1.3.2.3.4v.3c0 .3-.1.5-.4.7-.5.3-1.1.4-1.7.2-2-.6-3.6-2.2-4.2-4.2-.2-.6-.1-1.2.1-1.8Z" fill="currentColor" stroke="none"/><path d="M13.4 5.9a4 4 0 0 1 3.4 3.4"/></svg>',
 };
+
+// ======================= Соцсети агента =======================
+export const SOCIAL_NETWORKS = [
+  ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'],
+  ['telegram', 'Telegram'], ['whatsapp', 'WhatsApp'], ['viber', 'Viber'],
+];
+
+/** Иконки-ссылки на соцсети агента. Ссылки уже проверены сервером; здесь — повторная проверка схемы. */
+export function socialLinks(socials, name, cls = 'socials') {
+  const items = SOCIAL_NETWORKS.filter(([k]) => {
+    const u = socials?.[k];
+    return typeof u === 'string' && (u.startsWith('https://') || u.startsWith('viber://chat?number='));
+  });
+  if (!items.length) return '';
+  return `<ul class="${cls}">${items.map(([k, label]) => {
+    const u = socials[k];
+    const ext = u.startsWith('https://') ? ' target="_blank" rel="noopener noreferrer"' : '';
+    return `<li><a class="soc soc--${k}" href="${esc(u)}"${ext} aria-label="${esc(label)}: ${esc(name)}" title="${esc(label)}">${ICONS[k]}</a></li>`;
+  }).join('')}</ul>`;
+}
 
 // ======================= Шапка, меню, подвал =======================
 const TYPES = ['apartment', 'house', 'commercial', 'land'];

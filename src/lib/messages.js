@@ -13,6 +13,21 @@ const M = {
   country: { ro: 'Alegeți țara din listă', ru: 'Выберите страну из списка', en: 'Choose a country from the list' },
   phone: { ro: 'Număr de telefon invalid pentru țara aleasă', ru: 'Неверный номер для выбранной страны', en: 'Invalid phone number for the selected country' },
   social: { ro: 'Maxim 200 de caractere', ru: 'Не более 200 символов', en: 'At most 200 characters' },
+  social_link: {
+    ro: 'Linkul sau numele nu a fost recunoscut pentru această rețea',
+    ru: 'Ссылка или имя не подходят для этой сети',
+    en: 'Link or username not recognised for this network',
+  },
+  translate_failed: {
+    ro: 'Traducerea automată nu este disponibilă acum. Completați textul manual',
+    ru: 'Автоперевод сейчас недоступен. Заполните текст вручную',
+    en: 'Automatic translation is unavailable right now. Fill in the text manually',
+  },
+  translate_quota: {
+    ro: 'Limita zilnică a traducerii automate gratuite a fost atinsă. Completați textul manual sau încercați mâine',
+    ru: 'Дневной лимит бесплатного автоперевода исчерпан. Заполните текст вручную или попробуйте завтра',
+    en: 'The daily limit of free automatic translation is used up. Fill in the text manually or try tomorrow',
+  },
   bad_credentials: { ro: 'Email sau parolă greșită', ru: 'Неверный email или пароль', en: 'Wrong email or password' },
   locked: {
     ro: 'Prea multe încercări. Contul este blocat temporar pentru 15 minute',

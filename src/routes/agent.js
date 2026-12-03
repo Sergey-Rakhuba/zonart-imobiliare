@@ -5,7 +5,8 @@ import { audit, auditDiff, auditDenied } from '../lib/audit.js';
 import { sendError, HttpError } from '../lib/messages.js';
 import { processPhoto, MAX_PHOTO_BYTES } from '../lib/images.js';
 import { cleanStr, toInt, toNum } from '../lib/validate.js';
-import { requireRole } from '../middleware/security.js';
+import { requireRole, translateLimiter } from '../middleware/security.js';
+import { translateText, TranslateError, LANGS } from '../lib/translate.js';
 
 export const router = express.Router();
 router.use(requireRole('agent', 'admin'));
@@ -260,6 +261,42 @@ function parseListing(body, partial) {
   }
   return { data, fields };
 }
+
+/**
+ * Автоперевод полей карточки: { from: 'ru', to: ['ro','en'], fields: { title, description } }
+ * → { translations: { ro: { title, description }, en: {…} } }. Сохраняет агент сам — кнопкой «Сохранить».
+ */
+const TRANSLATABLE = { title: 200, description: 8000 };
+router.post('/translate', translateLimiter, async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const from = String(b.from || '');
+    const to = Array.isArray(b.to) ? [...new Set(b.to.map(String))] : [];
+    const fields = {};
+    if (!LANGS.includes(from)) fields.from = 'invalid';
+    if (!to.length || to.some((l) => !LANGS.includes(l) || l === from)) fields.to = 'invalid';
+    const src = {};
+    for (const [k, max] of Object.entries(TRANSLATABLE)) {
+      if (b.fields?.[k] === undefined) continue;
+      const v = cleanStr(b.fields[k], max);
+      if (v) src[k] = v;
+    }
+    if (!Object.keys(src).length) fields.fields = 'required';
+    if (Object.keys(fields).length) return sendError(req, res, 422, 'invalid', fields);
+    const translations = {};
+    for (const lang of to) {
+      translations[lang] = {};
+      for (const [k, v] of Object.entries(src)) translations[lang][k] = await translateText(v, from, lang);
+    }
+    res.json({ translations });
+  } catch (err) {
+    if (err instanceof TranslateError) {
+      console.warn('[translate]', err.code, err.message);
+      return sendError(req, res, err.code === 'translate_quota' ? 429 : 502, err.code);
+    }
+    next(err);
+  }
+});
 
 router.get('/listings', async (req, res, next) => {
   try {

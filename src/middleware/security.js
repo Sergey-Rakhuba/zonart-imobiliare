@@ -88,6 +88,16 @@ function limiter(windowMs, limit, code) {
   });
 }
 
+// Автоперевод: не больше 60 запросов за 10 минут на одного сотрудника (бесплатный лимит MyMemory невелик)
+export const translateLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: Number(process.env.TRANSLATE_LIMIT_PER_10MIN || 60),
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => `u${req.user?.id ?? ipKeyGenerator(req.ip || '')}`,
+  handler: (req, res) => sendError(req, res, 429, 'rate'),
+});
+
 export const apiLimiter = limiter(60 * 1000, Number(process.env.API_LIMIT_PER_MIN || 300), 'rate');
 export const authLimiter = limiter(15 * 60 * 1000, Number(process.env.AUTH_LIMIT_PER_15MIN || 50), 'rate');
 export const leadLimiter = () => limiter(60 * 60 * 1000, config.leadLimitPerHour, 'lead_rate');
