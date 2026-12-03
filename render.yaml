@@ -1,12 +1,14 @@
 # Render Blueprint: Dashboard → New → Blueprint → выбрать этот репозиторий.
-# База данных — Neon (https://neon.tech): строку подключения вставить в DATABASE_URL при создании.
+# База данных — Neon (https://neon.tech): строки подключения вставить в DATABASE_URL (с -pooler)
+# и DATABASE_URL_UNPOOLED (прямая, для миграций) при создании.
+# Регион ohio — рядом с базой Neon в aws-us-east-2 (каждый запрос к БД не летит через океан).
 services:
   - type: web
     name: zonart-imobiliare
     runtime: node
     plan: free
-    region: frankfurt
-    buildCommand: npm ci --omit=dev
+    region: ohio
+    buildCommand: npm ci --omit=dev && npm run build
     startCommand: npm start
     healthCheckPath: /healthz
     autoDeploy: true
@@ -20,6 +22,8 @@ services:
       - key: TRUST_PROXY
         value: "1"
       - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
         sync: false
       - key: APP_URL
         sync: false

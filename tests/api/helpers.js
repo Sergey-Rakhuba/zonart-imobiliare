@@ -11,6 +11,8 @@ export function testDbUrl() {
 
 process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL = testDbUrl();
+// Прямое подключение (Neon, для миграций) — тоже на тестовую БД, иначе миграции тестов ушли бы в рабочую базу
+process.env.DATABASE_URL_UNPOOLED = process.env.DATABASE_URL;
 process.env.SESSION_SECRET = 'test-secret-test-secret-test-secret';
 process.env.ADMIN_EMAIL = 'admin@test.md';
 process.env.ADMIN_PASSWORD = 'Admin12345';

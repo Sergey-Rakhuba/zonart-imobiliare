@@ -27,6 +27,7 @@ services:
       TRUST_PROXY: "1"
       APP_URL: https://${DOMAIN:?Задайте DOMAIN в .env}
       DATABASE_URL: postgres://zonart:${POSTGRES_PASSWORD}@db:5432/zonart
+      DATABASE_URL_UNPOOLED: postgres://zonart:${POSTGRES_PASSWORD}@db:5432/zonart
       DATABASE_SSL: "0"
     depends_on:
       db:

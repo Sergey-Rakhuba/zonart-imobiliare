@@ -20,6 +20,7 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgres://zonart:zonart@db:5432/zonart
+      DATABASE_URL_UNPOOLED: postgres://zonart:zonart@db:5432/zonart
       DATABASE_SSL: "0"
       PORT: "8080"
       SEED_DEMO: ${SEED_DEMO:-1}

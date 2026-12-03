@@ -103,7 +103,8 @@ docker compose exec app node scripts/seed.js
 |---|---|
 | `npm run dev` | сервер с автоперезапуском |
 | `npm start` | сервер |
-| `npm run migrate` | применить миграции из `migrations/` |
+| `npm run build` | проверка перед выкладкой: синтаксис всех JS, загрузка модулей сервера, порядок миграций (сборки у сайта нет) |
+| `npm run migrate` | применить миграции из `migrations/` (для Neon — по `DATABASE_URL_UNPOOLED`) |
 | `npm run seed` | демо-данные: агент, 9 объектов с фото, 6 слайдов, тексты (повторный запуск ничего не дублирует) |
 | `npm run release` | архив для выгрузки на хостинг: `release/zonart-imobiliare-<версия>.zip` (см. [DEPLOY.md](DEPLOY.md)) |
 | `npm run backup` | резервная копия всей БД в `backups/zonart-<дата>.json.gz` (фото внутри, в base64) |

@@ -25,7 +25,10 @@ export const config = {
   appUrl,
   secureCookies: appUrl.startsWith('https://'),
   databaseUrl: env.DATABASE_URL || 'postgres://zonart:zonart@localhost:5432/zonart',
-  databaseSsl: env.DATABASE_SSL === '1' || /sslmode=require/.test(env.DATABASE_URL || ''),
+  // Neon: DATABASE_URL — через пул (PgBouncer, хост с -pooler) для запросов сайта,
+  // DATABASE_URL_UNPOOLED — прямое подключение для миграций. Без него миграции идут по DATABASE_URL.
+  databaseUrlDirect: env.DATABASE_URL_UNPOOLED || env.DATABASE_URL || 'postgres://zonart:zonart@localhost:5432/zonart',
+  databaseSsl: env.DATABASE_SSL === '1',
   sessionSecret,
   sessionHours: 12,
   adminEmail: env.ADMIN_EMAIL || '',

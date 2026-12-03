@@ -15,14 +15,17 @@
 ## Вариант A. Render + Neon (проще всего, есть бесплатный тариф)
 
 ### 1. База данных в Neon
-1. Зарегистрируйтесь на https://neon.tech → **Create project** (регион — Frankfurt, ближе к Молдове).
-2. На странице проекта нажмите **Connect** и скопируйте строку подключения вида
-   `postgresql://user:password@ep-....eu-central-1.aws.neon.tech/neondb?sslmode=require`.
+База уже создана: проект Neon `curly-feather-56712426`, ветка `production` (регион AWS us-east-2, Огайо, PostgreSQL 18). Строки подключения:
+- в Neon Console → проект → **Connect**: строка **с** галочкой *Connection pooling* (адрес с `-pooler`) — для `DATABASE_URL`, **без** неё — для `DATABASE_URL_UNPOOLED`;
+- или в Терминале, в папке проекта, `npx neon@latest deploy` — запишет обе в `.env`.
+
+Таблицы, первый администратор и демо-данные создаются сами при первом запуске сайта.
 
 ### 2. Сайт в Render
 1. Зарегистрируйтесь на https://render.com через GitHub и разрешите доступ к репозиторию `zonart-imobiliare`.
-2. **New → Blueprint** → выберите репозиторий. Render прочитает `render.yaml` и попросит заполнить:
-   - `DATABASE_URL` — строка из Neon;
+2. **New → Blueprint** → выберите репозиторий. Render прочитает `render.yaml` (регион Ohio — рядом с базой) и попросит заполнить:
+   - `DATABASE_URL` — строка Neon с `-pooler`;
+   - `DATABASE_URL_UNPOOLED` — строка Neon без `-pooler` (для миграций);
    - `APP_URL` — адрес сайта, например `https://zonart-imobiliare.onrender.com` (точный адрес Render покажет после создания; его можно вписать позже в **Environment**);
    - `ADMIN_EMAIL`, `ADMIN_PASSWORD` — вход первого администратора (пароль: 8+ символов, буквы и цифры);
    - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — можно оставить пустыми.
@@ -82,7 +85,7 @@
    - Application root: `zonart-imobiliare-1.1.0`;
    - Application URL: ваш домен;
    - Application startup file: `src/server.js`.
-4. В том же окне добавьте **Environment variables**: `NODE_ENV=production`, `APP_URL=https://ваш-домен`, `SESSION_SECRET`, `DATABASE_URL`, `DATABASE_SSL` (`0` для локальной базы, `1` для Neon), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `TRUST_PROXY=1`, при желании `SEED_DEMO=1`.
+4. В том же окне добавьте **Environment variables**: `NODE_ENV=production`, `APP_URL=https://ваш-домен`, `SESSION_SECRET`, `DATABASE_URL` (для Neon ещё `DATABASE_URL_UNPOOLED`; строки Neon уже содержат `?sslmode=require`), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `TRUST_PROXY=1`, при желании `SEED_DEMO=1`.
 5. Нажмите **Run NPM Install**, затем **Start App** (или Restart).
 6. Включите HTTPS: cPanel → SSL/TLS Status → **Run AutoSSL**.
 
