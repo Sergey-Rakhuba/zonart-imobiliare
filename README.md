@@ -60,7 +60,9 @@ docker compose up --build
 
 ```bash
 docker compose exec app node scripts/seed.js
-``` Данные хранятся в томе `pgdata` и переживают перезапуск. Другой порт: `HOST_PORT=9000 docker compose up`.
+```
+
+Данные хранятся в томе `pgdata` и переживают перезапуск. Другой порт: `HOST_PORT=9000 docker compose up`.
 
 ### Вариант 2. Без Docker (Node.js + PostgreSQL)
 
