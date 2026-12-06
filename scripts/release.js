@@ -14,7 +14,7 @@ const INCLUDE = [
   'src', 'migrations', 'scripts', 'public',
   'package.json', 'package-lock.json',
   'Dockerfile', '.dockerignore', 'docker-compose.yml', 'docker-compose.prod.yml', 'Caddyfile', 'render.yaml',
-  '.env.example', '.env.production.example', 'README.md', 'DEPLOY.md',
+  '.env.example', '.env.production.example', 'README.md', 'DEPLOY.md', 'ZONART.command',
 ];
 
 const dirty = git('status', '--porcelain', '--', ...INCLUDE);

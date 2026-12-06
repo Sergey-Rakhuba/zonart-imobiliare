@@ -1,5 +1,8 @@
 # Запуск одной командой: docker compose up --build
 # Сайт: http://localhost:8080. Настройки берутся из .env (скопируйте .env.example).
+# Постоянное имя проекта: база (том zonart_pgdata) общая для всех версий, в какой бы папке ни лежал проект.
+name: zonart
+
 services:
   db:
     image: postgres:16-alpine
