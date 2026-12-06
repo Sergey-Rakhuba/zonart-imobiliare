@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
 import { query, tx } from '../db.js';
-import { audit } from '../lib/audit.js';
+import { audit, auditOnce } from '../lib/audit.js';
 import { sendError } from '../lib/messages.js';
 import { cleanStr, toInt, toNum, EMAIL_RE } from '../lib/validate.js';
 import { normalizePhone } from '../../public/js/countries.js';
@@ -162,6 +162,8 @@ router.get('/listings/:id', async (req, res, next) => {
       item.is_favorite = (await query('SELECT 1 FROM favorites WHERE user_id=$1 AND listing_id=$2', [req.user.id, id])).rowCount > 0;
       item.in_cart = (await query('SELECT 1 FROM cart_items WHERE user_id=$1 AND listing_id=$2', [req.user.id, id])).rowCount > 0;
       await query('INSERT INTO listing_views (user_id, listing_id) VALUES ($1,$2)', [req.user.id, id]);
+      // в журнал пользователя — не чаще раза в 30 минут на один объект
+      await auditOnce(req, { action: 'VIEW', entity: 'listing', entityId: id }, 30);
     }
     res.json(item);
   } catch (err) {

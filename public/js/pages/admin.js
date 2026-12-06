@@ -42,7 +42,8 @@ async function renderUsers() {
           ${u.is_locked ? `<button class="btn btn--quiet btn--sm" type="button" data-unlock="${u.id}">${esc(t('adm.unlock'))}</button>` : ''}</td>
         <td>${u.id === state.user.id ? '' : `<div class="row-actions">
           <button class="btn btn--ghost btn--sm" type="button" data-block="${u.id}" data-state="${u.is_blocked}">${esc(t(u.is_blocked ? 'adm.unblock' : 'adm.block'))}</button>
-          <button class="btn btn--quiet btn--sm" type="button" data-reset="${u.id}" data-name="${esc(u.full_name)}" data-email="${esc(u.email)}">${esc(t('adm.reset_pw'))}</button></div>`}</td>
+          <button class="btn btn--quiet btn--sm" type="button" data-reset="${u.id}" data-name="${esc(u.full_name)}" data-email="${esc(u.email)}">${esc(t('adm.reset_pw'))}</button></div>`}
+          <button class="btn btn--quiet btn--sm" type="button" data-events="${u.id}">${esc(t('ev.open'))}</button></td>
       </tr>`).join('')}</tbody></table></div>
     ${pagerHtml(r, 'data-upage')}`;
   $('#u-filter').addEventListener('submit', (e) => { e.preventDefault(); users.q = e.target.q.value; users.role = e.target.role.value; users.page = 1; renderUsers(); });
@@ -57,6 +58,10 @@ async function renderUsers() {
     await api('PATCH', `/api/admin/users/${b.dataset.unlock}`, { unlock: true }); renderUsers();
   }));
   p.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', () => resetPassword(b.dataset)));
+  p.querySelectorAll('[data-events]').forEach((b) => b.addEventListener('click', () => {
+    Object.assign(ev, { userId: b.dataset.events, scope: 'all', action: '', from: '', to: '', q: '', page: 1 });
+    adminTabs.select('events');
+  }));
   $('#u-create').addEventListener('click', createUser);
 }
 
@@ -116,6 +121,135 @@ function createUser() {
       showErrors(form, err);
     }
   });
+}
+
+// ===================== Журнал событий =====================
+// Слева — все пользователи сайта (поиск, роль), справа — история выбранного: его действия
+// и действия других над его учётной записью. Пишет журнал только сервер.
+const ev = { userId: '', scope: 'all', action: '', from: '', to: '', q: '', page: 1 };
+const evUsers = { q: '', role: '', page: 1 };
+
+/** Понятное название события: «Вход», «Просмотр объекта», «Изменение: Пользователь · full_name». */
+function evLabel(x) {
+  const k = `ev.${x.action}`;
+  const name = t(k) !== k ? t(k) : x.action;
+  return x.action === 'VIEW' && x.entity === 'listing' ? t('ev.VIEW_listing') : name;
+}
+function evObject(x) {
+  const k = `ent.${x.entity}`;
+  const ent = x.entity ? (t(k) !== k ? t(k) : x.entity) : '';
+  const link = x.entity === 'listing' && x.entity_id ? `<a href="/listing.html?id=${encodeURIComponent(x.entity_id)}" target="_blank" rel="noopener">#${esc(x.entity_id)}</a>` : (x.entity_id ? `#${esc(x.entity_id)}` : '');
+  return [ent && `${esc(ent)} ${link}`.trim(), x.field && `<span class="muted">${esc(x.field)}</span>`].filter(Boolean).join(' · ');
+}
+function evWho(x) {
+  if (x.actor_role === 'system') return esc(t('logs.system'));
+  if (!x.actor_id) return esc(t('logs.anon'));
+  return `${esc(x.actor_name || `#${x.actor_id}`)}<br><span class="muted small">${esc(t(`role.${x.actor_role}`) || x.actor_role)}</span>`;
+}
+const evDate = (d) => (d ? fmtDate(d, { dateStyle: 'short', timeStyle: 'short' }) : '—');
+
+async function renderEvents() {
+  const p = $('#p-events');
+  if (!$('#ev-layout', p)) {
+    p.innerHTML = `<div class="logs-layout" id="ev-layout">
+      <aside class="ev-side">
+        <form id="evu-filter" class="ev-side-filter">
+          <input class="input" type="search" name="q" placeholder="${esc(t('ev.find_user'))}" aria-label="${esc(t('ev.find_user'))}" value="${esc(evUsers.q)}">
+          <select class="select" name="role" aria-label="${esc(t('adm.role'))}"><option value="">${esc(t('ev.all_roles'))}</option>
+            ${ROLES.map((x) => `<option value="${x}"${evUsers.role === x ? ' selected' : ''}>${esc(t(`role.${x}`))}</option>`).join('')}</select>
+        </form>
+        <ul class="actor-list" id="ev-users" aria-label="${esc(t('adm.users'))}"></ul>
+        <nav class="pager pager--sm" id="ev-upager"></nav>
+      </aside>
+      <section id="ev-main"></section></div>`;
+    const uf = $('#evu-filter', p);
+    let timer;
+    uf.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { evUsers.q = uf.q.value.trim(); evUsers.role = uf.role.value; evUsers.page = 1; loadEvUsers(); }, 250); });
+    uf.addEventListener('submit', (e) => e.preventDefault());
+    $('#ev-upager', p).addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b && !b.disabled) { evUsers.page = Number(b.dataset.p); loadEvUsers(); } });
+  }
+  await Promise.all([loadEvUsers(), loadEvents()]);
+}
+
+function pager(r) {
+  if (r.pages <= 1) return '';
+  let h = `<button type="button" data-p="${r.page - 1}" ${r.page <= 1 ? 'disabled' : ''} aria-label="‹">‹</button>`;
+  for (let i = Math.max(1, r.page - 2); i <= Math.min(r.pages, r.page + 2); i++) h += `<button type="button" data-p="${i}" ${i === r.page ? 'aria-current="page"' : ''}>${i}</button>`;
+  return `${h}<button type="button" data-p="${r.page + 1}" ${r.page >= r.pages ? 'disabled' : ''} aria-label="›">›</button>`;
+}
+
+async function loadEvUsers() {
+  const q = new URLSearchParams({ page: evUsers.page });
+  if (evUsers.q) q.set('q', evUsers.q);
+  if (evUsers.role) q.set('role', evUsers.role);
+  const r = await api('GET', `/api/admin/events/users?${q}`);
+  const item = (id, title, sub) => `<li><button type="button" data-ev-user="${id}" aria-current="${String(ev.userId) === String(id)}">
+    <strong>${esc(title)}</strong><small>${sub}</small></button></li>`;
+  $('#ev-users').innerHTML = item('', t('ev.all'), esc(`${r.all_events} ${t('ev.count')}`))
+    + r.items.map((u) => item(u.id, u.full_name,
+      `${esc(t(`role.${u.role}`))}${u.is_blocked ? ` · ${esc(t('adm.blocked'))}` : ''} · ${u.events} ${esc(t('ev.count'))}<br>${esc(u.email)}`)).join('')
+    + (r.items.length ? '' : `<li class="muted small" style="padding:10px 12px">${esc(t('adm.empty'))}</li>`);
+  $('#ev-upager').innerHTML = pager(r);
+  $('#ev-users').querySelectorAll('[data-ev-user]').forEach((b) => b.addEventListener('click', () => {
+    Object.assign(ev, { userId: b.dataset.evUser, scope: 'all', action: '', page: 1 });
+    $('#ev-users').querySelectorAll('[data-ev-user]').forEach((x) => x.setAttribute('aria-current', String(x === b)));
+    loadEvents().then(() => { if (matchMedia('(max-width: 960px)').matches) $('#ev-main').scrollIntoView({ block: 'start' }); });
+  }));
+}
+
+async function loadEvents() {
+  const main = $('#ev-main');
+  const q = new URLSearchParams();
+  ['action', 'from', 'to', 'q', 'page'].forEach((k) => { if (ev[k]) q.set(k, ev[k]); });
+  if (ev.userId) { q.set('user_id', ev.userId); q.set('scope', ev.scope); }
+  let r;
+  try {
+    r = await api('GET', `/api/admin/events?${q}`);
+  } catch (err) {
+    main.innerHTML = `<p class="form-error">${esc(err.message)}</p>`;
+    return;
+  }
+  const u = r.user;
+  const head = u ? `<div class="ev-head">
+      <div><h2>${esc(u.full_name)}</h2>
+        <p class="muted">${esc(u.email)}${u.phone ? ` · ${esc(u.phone_code)} ${esc(u.phone)}` : ''}${u.has_google ? ' · Google' : ''}</p></div>
+      <dl class="ev-facts">
+        <div><dt>${esc(t('adm.role'))}</dt><dd>${esc(t(`role.${u.role}`))}${u.is_blocked ? ` <span class="act act-DENIED">${esc(t('adm.blocked'))}</span>` : ''}</dd></div>
+        <div><dt>${esc(t('ev.registered'))}</dt><dd>${esc(evDate(u.created_at))}</dd></div>
+        <div><dt>${esc(t('ev.last'))}</dt><dd>${esc(evDate(u.last_at))}</dd></div>
+      </dl></div>
+    <div class="seg ev-seg" role="group" aria-label="${esc(t('ev.scope'))}">
+      ${['all', 'by', 'about'].map((s) => `<button type="button" data-scope="${s}" aria-pressed="${ev.scope === s}">${esc(t(`ev.scope_${s}`))}</button>`).join('')}
+    </div>` : `<div class="ev-head"><div><h2>${esc(t('ev.all'))}</h2><p class="muted">${esc(t('ev.all_hint'))}</p></div></div>`;
+  main.innerHTML = `${head}
+    <form class="toolbar" id="ev-filter">
+      <div class="field"><label for="ev-action">${esc(t('logs.action'))}</label><select class="select" id="ev-action" name="action">
+        <option value="">${esc(t('cat.any'))}</option>${r.actions.map((a) => `<option value="${esc(a)}"${a === ev.action ? ' selected' : ''}>${esc(evLabel({ action: a }))}</option>`).join('')}</select></div>
+      <div class="field"><label for="ev-from">${esc(t('logs.from'))}</label><input class="input" type="date" id="ev-from" name="from" value="${esc(ev.from)}"></div>
+      <div class="field"><label for="ev-to">${esc(t('logs.to'))}</label><input class="input" type="date" id="ev-to" name="to" value="${esc(ev.to)}"></div>
+      <div class="field"><label for="ev-q">${esc(t('f.search'))}</label><input class="input" type="search" id="ev-q" name="q" value="${esc(ev.q)}"></div>
+      <button class="btn btn--sm" type="submit">${esc(t('cat.apply'))}</button>
+    </form>
+    <p class="muted small" id="ev-total">${esc(t('cat.found'))}: ${r.total}</p>
+    <div class="table-wrap"><table class="table ev-table"><thead><tr>
+      <th>${esc(t('logs.date'))}</th><th>${esc(t('logs.who'))}</th><th>${esc(t('logs.event'))}</th><th>${esc(t('logs.old'))}</th><th>${esc(t('logs.new'))}</th>
+    </tr></thead><tbody id="ev-rows">
+      ${r.items.map((x) => `<tr${x.about ? ' class="is-about"' : ''}>
+        <td class="nowrap">${esc(evDate(x.created_at))}<br><span class="muted small">${esc(x.ip || '—')}</span></td>
+        <td>${evWho(x)}${x.about ? `<br><span class="ev-about">${esc(t('ev.about_badge'))}</span>` : ''}</td>
+        <td><span class="act act-${esc(x.action)}" title="${esc(x.action)}">${esc(evLabel(x))}</span><div class="small">${evObject(x)}</div></td>
+        <td class="val">${x.old_value === null ? '<span class="muted">—</span>' : esc(x.old_value)}</td>
+        <td class="val">${x.new_value === null ? '<span class="muted">—</span>' : esc(x.new_value)}</td></tr>`).join('')
+        || `<tr><td colspan="5" class="muted">${esc(t('ev.empty'))}</td></tr>`}
+    </tbody></table></div>
+    <nav class="pager" id="ev-pager">${pager(r)}</nav>`;
+  main.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => { ev.scope = b.dataset.scope; ev.page = 1; loadEvents(); }));
+  $('#ev-filter', main).addEventListener('submit', (e) => {
+    e.preventDefault();
+    Object.assign(ev, { action: e.target.action.value, from: e.target.from.value, to: e.target.to.value, q: e.target.q.value.trim(), page: 1 });
+    loadEvents();
+  });
+  $('#ev-pager', main).addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b && !b.disabled) { ev.page = Number(b.dataset.p); loadEvents(); } });
 }
 
 // ===================== Тексты =====================
@@ -227,7 +361,7 @@ async function renderDb() {
   });
 }
 
-const loaders = { users: renderUsers, texts: renderTexts, slides: renderSlides, contacts: renderContacts, db: renderDb };
+const loaders = { users: renderUsers, events: renderEvents, texts: renderTexts, slides: renderSlides, contacts: renderContacts, db: renderDb };
 await boot({ requireRole: ['admin'] });
-tabs($('#adm-root'), { onChange: (id) => { currentTab = id; loaders[id]().catch((err) => toast(err.message, 'error')); } });
-onLangChange(() => loaders[currentTab]());
+const adminTabs = tabs($('#adm-root'), { onChange: (id) => { currentTab = id; loaders[id]().catch((err) => toast(err.message, 'error')); } });
+onLangChange(() => { $('#p-events').innerHTML = ''; loaders[currentTab](); });

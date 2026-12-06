@@ -1,7 +1,7 @@
 import express from 'express';
 import multer from 'multer';
 import { pool, query, tx } from '../db.js';
-import { audit, auditDiff } from '../lib/audit.js';
+import { audit, auditDiff, auditOnce } from '../lib/audit.js';
 import { sendError } from '../lib/messages.js';
 import { hashPassword, generateTempPassword } from '../lib/passwords.js';
 import { destroyUserSessions } from '../lib/sessions.js';
@@ -130,6 +130,93 @@ router.patch('/users/:id', async (req, res, next) => {
     if (result.status === 404) return sendError(req, res, 404, 'not_found');
     if (result.status === 409) return sendError(req, res, 409, 'last_admin');
     res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Журнал событий по пользователям ----------
+// В историю пользователя входят его собственные действия (actor_id) и действия других над его
+// учётной записью (entity='user', entity_id=id): смена роли, блокировка, сброс пароля.
+
+/** Список всех пользователей сайта с числом событий и временем последнего действия. */
+router.get('/events/users', async (req, res, next) => {
+  try {
+    const params = [];
+    const where = [];
+    const q = cleanStr(req.query.q, 100);
+    if (q) { params.push(`%${q.replace(/[%_\\]/g, '\\$&')}%`); where.push(`(u.email ILIKE $${params.length} OR u.full_name ILIKE $${params.length})`); }
+    if (ROLES.includes(req.query.role)) { params.push(req.query.role); where.push(`u.role=$${params.length}`); }
+    const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const perPage = 30;
+    const page = Math.max(toInt(req.query.page, { min: 1 }) || 1, 1);
+    const total = (await query(`SELECT count(*)::int AS n FROM users u ${w}`, params)).rows[0].n;
+    const { rows } = await query(
+      `SELECT u.id, u.full_name, u.email, u.role, u.is_blocked, u.created_at,
+              (SELECT count(*)::int FROM audit_logs a WHERE a.actor_id = u.id OR (a.entity = 'user' AND a.entity_id = u.id::text)) AS events,
+              (SELECT max(a.created_at) FROM audit_logs a WHERE a.actor_id = u.id) AS last_at
+       FROM users u ${w}
+       ORDER BY last_at DESC NULLS LAST, u.id DESC LIMIT ${perPage} OFFSET ${(page - 1) * perPage}`, params);
+    const all = (await query('SELECT count(*)::int AS n FROM audit_logs')).rows[0].n;
+    res.json({ items: rows, total, page, pages: Math.max(1, Math.ceil(total / perPage)), all_events: all });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * События: по одному пользователю (user_id) или все. scope: all — всё, by — только его действия,
+ * about — только действия других над ним. Фильтры: action, from, to (даты), q (текст).
+ */
+router.get('/events', async (req, res, next) => {
+  try {
+    const q = req.query;
+    const where = [];
+    const params = [];
+    const add = (sql, v) => { params.push(v); where.push(sql.replaceAll('?', `$${params.length}`)); };
+    const userId = q.user_id ? toInt(q.user_id, { min: 1 }) : null;
+    if (q.user_id && !userId) return sendError(req, res, 400, 'invalid');
+    let user = null;
+    if (userId) {
+      user = (await query(
+        `SELECT id, full_name, email, role, is_blocked, created_at, phone_code, phone, google_sub IS NOT NULL AS has_google
+         FROM users WHERE id=$1`, [userId])).rows[0];
+      if (!user) return sendError(req, res, 404, 'not_found');
+      // $1 — id числом (actor_id), $2 — текстом (entity_id)
+      if (q.scope === 'by') { params.push(userId); where.push('a.actor_id = $1'); }
+      else if (q.scope === 'about') { params.push(userId, String(userId)); where.push(`a.entity = 'user' AND a.entity_id = $2 AND a.actor_id IS DISTINCT FROM $1`); }
+      else { params.push(userId, String(userId)); where.push(`(a.actor_id = $1 OR (a.entity = 'user' AND a.entity_id = $2))`); }
+    }
+    const base = [...where];
+    const baseParams = [...params];
+    if (q.action) add('a.action = ?', cleanStr(q.action, 40));
+    if (q.from && !Number.isNaN(Date.parse(q.from))) add('a.created_at >= ?', new Date(q.from));
+    if (q.to && !Number.isNaN(Date.parse(q.to))) add(`a.created_at < (?::timestamptz + interval '1 day')`, new Date(q.to));
+    const text = cleanStr(q.q, 100);
+    if (text) add('(a.old_value ILIKE ? OR a.new_value ILIKE ? OR a.field ILIKE ? OR a.entity ILIKE ? OR a.entity_id ILIKE ? OR a.ip ILIKE ?)', `%${text.replace(/[%_\\]/g, '\\$&')}%`);
+    const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const perPage = Math.min(toInt(q.per_page, { min: 10, max: 200 }) || 50, 200);
+    const page = Math.max(toInt(q.page, { min: 1 }) || 1, 1);
+    const total = (await query(`SELECT count(*)::int AS n FROM audit_logs a ${w}`, params)).rows[0].n;
+    const { rows } = await query(
+      `SELECT a.id, a.created_at, a.actor_id, a.actor_role, u.full_name AS actor_name, u.email AS actor_email,
+              a.action, a.entity, a.entity_id, a.field, a.old_value, a.new_value, a.ip
+       FROM audit_logs a LEFT JOIN users u ON u.id = a.actor_id ${w}
+       ORDER BY a.id DESC LIMIT ${perPage} OFFSET ${(page - 1) * perPage}`, params);
+    // действия для фильтра — по тому же пользователю, без остальных фильтров
+    const actions = (await query(
+      `SELECT DISTINCT a.action FROM audit_logs a ${base.length ? `WHERE ${base.join(' AND ')}` : ''} ORDER BY a.action`,
+      baseParams)).rows.map((r) => r.action);
+    if (user) {
+      user.last_at = (await query('SELECT max(created_at) AS t FROM audit_logs WHERE actor_id=$1', [userId])).rows[0].t;
+      // кто открывал чужую историю — тоже в журнал (не чаще раза в 10 минут)
+      if (userId !== Number(req.user.id)) await auditOnce(req, { action: 'READ_SENSITIVE', entity: 'user', entityId: userId, field: 'events' }, 10);
+    }
+    res.json({
+      user,
+      items: rows.map((r) => ({ ...r, about: userId ? String(r.actor_id) !== String(userId) : false })),
+      total, page, pages: Math.max(1, Math.ceil(total / perPage)), actions,
+    });
   } catch (err) {
     next(err);
   }

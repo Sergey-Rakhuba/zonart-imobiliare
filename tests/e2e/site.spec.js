@@ -366,7 +366,7 @@ test('админ создаёт сотрудника и сбрасывает п�
   const dlg = page.locator('.modal');
   await dlg.locator('input[name="full_name"]').fill('Sergiu Resetat');
   await dlg.locator('input[name="email"]').fill(email);
-  await dlg.locator('select[name="role"]').selectOption('agent');
+  await dlg.locator('select[name="role"]').selectOption('user'); // не агент — чтобы другие тесты видели тех же 3 агентов
   await dlg.getByRole('button', { name: 'Сохранить' }).click();
   // пароль не задан — показан сгенерированный
   await expect(page.getByRole('heading', { name: 'Учётная запись создана' })).toBeVisible();
@@ -390,7 +390,7 @@ test('админ создаёт сотрудника и сбрасывает п�
   await expect(page.locator('#login-form .field-error, #login-form .form-error').filter({ hasText: /./ }).first()).toBeVisible();
   await login(page, { email, password: temp });
   await expect(page.getByRole('heading', { name: 'Задайте свой пароль' })).toBeVisible();
-  await page.goto('/agent.html');
+  await page.goto('/account.html');
   await expect(page).toHaveURL(/login\.html/);
   await expect(page.getByRole('heading', { name: 'Задайте свой пароль' })).toBeVisible();
   const form = page.locator('#setpw-form');
@@ -401,10 +401,48 @@ test('админ создаёт сотрудника и сбрасывает п�
   await form.locator('#password').fill('Sergiu2026');
   await form.locator('#password_confirm').fill('Sergiu2026');
   await form.getByRole('button', { name: 'Сохранить пароль и войти' }).click();
-  await expect(page).toHaveURL(/agent\.html/);
+  await expect(page).toHaveURL(/account\.html/);
   await page.context().clearCookies();
   await login(page, { email, password: 'Sergiu2026' });
+  await expect(page).toHaveURL(/account\.html/);
+});
+
+test('журнал событий в админке: история каждого пользователя пишется сервером', async ({ page, isMobile }) => {
+  // агент открывает объект — сервер записывает просмотр в его историю
+  await login(page, AGENT);
   await expect(page).toHaveURL(/agent\.html/);
+  await page.goto('/catalog.html');
+  await Promise.all([
+    page.waitForResponse((r) => /\/api\/listings\/\d+$/.test(new URL(r.url()).pathname) && r.ok()),
+    page.locator('a.card').first().click(),
+  ]);
+  await expect(page).toHaveURL(/listing\.html\?id=\d+/);
+  const listingId = new URL(page.url()).searchParams.get('id');
+  await page.context().clearCookies();
+
+  await login(page, ADMIN);
+  await expect(page).toHaveURL(/admin\.html/);
+  await page.getByRole('tab', { name: 'Журнал событий' }).click();
+  await expect(page.getByRole('heading', { name: 'Все события' })).toBeVisible();
+  await page.getByPlaceholder('Имя или email').fill('agent@zonart');
+  await page.locator('#ev-users').getByRole('button', { name: /Elena Rusu/ }).click();
+  await expect(page.getByRole('heading', { name: 'Elena Rusu' })).toBeVisible();
+  const view = page.locator('#ev-rows tr', { hasText: 'Просмотр объекта' }).first();
+  await expect(view).toContainText(`#${listingId}`);
+  await expect(page.locator('#ev-rows')).toContainText('Вход');
+
+  // фильтр по действию и «действия над учётной записью»
+  await page.locator('#ev-action').selectOption('VIEW');
+  await page.locator('#ev-filter').getByRole('button', { name: 'Показать' }).click();
+  await expect(page.locator('#ev-rows tr')).toHaveCount(await page.locator('#ev-rows tr', { hasText: 'Просмотр объекта' }).count());
+  await page.getByRole('button', { name: 'Действия над учётной записью' }).click();
+  await expect(page.locator('#ev-rows')).not.toContainText('Просмотр объекта');
+
+  // из таблицы пользователей — сразу в историю нужного человека
+  await page.getByRole('tab', { name: 'Пользователи' }).click();
+  await page.locator('tr', { hasText: 'mihaela@zonart.md' }).getByRole('button', { name: 'События' }).click();
+  await expect(page.getByRole('heading', { name: 'Mihaela Rotari' })).toBeVisible();
+  if (isMobile) await noHorizontalScroll(page);
 });
 
 test('закрытые страницы без входа ведут на вход', async ({ page }) => {

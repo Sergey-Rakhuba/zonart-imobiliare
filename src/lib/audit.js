@@ -42,7 +42,7 @@ export async function auditDiff(db, req, { action = 'UPDATE', entity, entityId, 
   for (const k of keys) {
     const o = before ? before[k] : null;
     const nv = after ? after[k] : null;
-    if (str(o) === str(nv)) continue;
+    if (str(o ?? '') === str(nv ?? '')) continue; // пусто → пусто (null и '') — не изменение
     await audit(db, req, { action, entity, entityId, field: k, oldValue: o ?? null, newValue: nv ?? null });
     n += 1;
   }
@@ -55,4 +55,20 @@ export async function auditDenied(req, reason, entity = '', entityId = '') {
   } catch (err) {
     console.error('[audit] не удалось записать DENIED', err.message);
   }
+}
+
+/**
+ * Запись, которая не повторяется чаще раза в `minutes` минут для того же пользователя и того же объекта
+ * (просмотр объекта, открытие чужого журнала) — чтобы обновление страницы не засоряло журнал.
+ */
+export async function auditOnce(req, entry, minutes) {
+  const a = entry.actor || actorOf(req);
+  if (!a.actor_id) return false;
+  const { rowCount } = await query(
+    `SELECT 1 FROM audit_logs WHERE actor_id=$1 AND action=$2 AND entity=$3 AND entity_id=$4 AND field=$5
+       AND created_at > now() - make_interval(mins => $6) LIMIT 1`,
+    [a.actor_id, entry.action, entry.entity || '', String(entry.entityId ?? ''), entry.field || '', minutes]);
+  if (rowCount) return false;
+  await audit(null, req, entry);
+  return true;
 }

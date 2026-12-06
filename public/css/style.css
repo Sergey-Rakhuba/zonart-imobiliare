@@ -800,3 +800,28 @@ html.is-leaving .site-main { opacity: 0; transform: translateY(-6px); transition
   flex: 1 1 auto; font-size: 1.35rem; letter-spacing: .08em; user-select: all;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all;
 }
+
+/* ---------- Журнал событий в админке ---------- */
+.ev-side { display: grid; gap: 10px; position: sticky; top: calc(var(--header-h) + 16px); }
+.ev-side .actor-list { position: static; max-height: calc(100vh - var(--header-h) - 190px); }
+.ev-side-filter { display: grid; gap: 8px; }
+.ev-side-filter .input, .ev-side-filter .select { min-height: 40px; }
+.actor-list small { line-height: 1.35; overflow-wrap: anywhere; }
+.pager--sm { margin-top: 0; }
+.ev-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 28px; margin-bottom: 14px; }
+.ev-head h2 { margin: 0 0 4px; font-size: 1.7rem; }
+.ev-head p { margin: 0; overflow-wrap: anywhere; }
+.ev-facts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+.ev-facts dt { font-size: .78rem; color: var(--text-3); }
+.ev-facts dd { margin: 2px 0 0; font-weight: 600; }
+.ev-seg { margin-bottom: 16px; flex-wrap: wrap; border-radius: var(--radius-m); }
+.ev-table td { vertical-align: top; }
+.ev-table .nowrap { white-space: nowrap; }
+.ev-table tr.is-about td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.ev-about { display: inline-block; margin-top: 4px; font-size: .74rem; color: var(--accent-strong); }
+.act-VIEW { background: color-mix(in srgb, var(--text-3) 14%, transparent); }
+@media (max-width: 960px) {
+  .ev-side { position: static; }
+  .ev-side .actor-list { max-height: 260px; }
+}
+#ev-main { scroll-margin-top: calc(var(--header-h) + 12px); }
