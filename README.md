@@ -49,7 +49,11 @@ bash ~/Downloads/zonart-imobiliare-<версия>/ZONART.command
 ```
 
 Дальше он открывается двойным щелчком или значком на рабочем столе (пункт 8 меню).
-Без меню: `ZONART.command start | restart | stop | status | logs | phone | update | icon`.
+Без меню: `ZONART.command start | restart | stop | status | logs | phone | update | icon | admin`.
+
+Пароль администратора не подходит? Администратор создаётся из `.env` только один раз — пока в базе нет ни одного.
+Если `.env` потом меняли, пароль в базе остался прежним. Пункт меню 10 «Скинути пароль адміністратора»
+(или `ZONART.command admin`, или `npm run reset-admin` без Docker) записывает новый пароль и в базу, и в `.env`.
 
 ### Вариант 1. Docker Compose (одна команда)
 

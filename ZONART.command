@@ -3,7 +3,7 @@
 # Запускає Docker Desktop, піднімає сайт і базу, відкриває браузер; перезапуск, зупинка,
 # журнал сервера, адреса для телефона, оновлення з нового архіву, значок на робочому столі.
 #
-# Без меню (для значка або Терміналу): ZONART.command start | restart | stop | status | logs | open | phone | update | icon
+# Без меню (для значка або Терміналу): ZONART.command start | restart | stop | status | logs | open | phone | update | icon | admin
 # Сумісний з bash 3.2 (стандартний на macOS).
 
 set -u
@@ -127,7 +127,47 @@ show_admin() {
   local e p
   e="$(env_get ADMIN_EMAIL)"; p="$(env_get ADMIN_PASSWORD)"
   [ -n "$e" ] && say "  Вхід адміністратора: ${B}$e${N}  пароль: ${B}$p${N}"
-  say "  ${D}(працює, якщо цей адміністратор створювався з цього .env; демо-агенти: agent@zonart.md / Agent2026!)${N}"
+  say "  ${D}Не підходить? Меню → 10 «Скинути пароль адміністратора». Демо-агенти: agent@zonart.md / Agent2026!${N}"
+}
+
+# записує KEY=VALUE у .env (замінює рядок або додає в кінець)
+env_set() {
+  local tmp; tmp="$(mktemp "${TMPDIR:-/tmp}/zonart-env.XXXXXX")" || return 1
+  awk -v k="$1" -v v="$2" 'BEGIN { done = 0 }
+    index($0, k "=") == 1 { if (!done) print k "=" v; done = 1; next }
+    { print }
+    END { if (!done) print k "=" v }' .env > "$tmp" && cat "$tmp" > .env
+  rm -f "$tmp"
+}
+
+# Адміністратор створюється з .env лише один раз — коли в базі ще немає жодного. Якщо .env потім змінювали
+# або взяли з іншої папки, пароль у базі інший. Цей пункт записує новий пароль і в базу, і в .env.
+do_admin() {
+  ensure_env || return 1
+  ensure_docker || return 1
+  if ! { running && healthy && same_dir; }; then
+    step "Спершу запускаю сайт…"
+    compose up -d --build || { err "Не вдалося запустити сайт."; return 1; }
+    wait_site || return 1
+  fi
+  local cur email pw
+  cur="$(env_get ADMIN_EMAIL)"
+  case "$cur" in *@*.*) ;; *) cur="admin@zonart.md" ;; esac
+  printf 'Email адміністратора [%s]: ' "$cur"
+  read -r email || email=""
+  email="$(printf '%s' "$email" | tr -d '[:space:]')"
+  [ -z "$email" ] && email="$cur"
+  pw="$(rand 'A-HJ-NP-Za-km-z' 8)$(rand '2-9' 4)"
+  step "Записую новий пароль у базу…"
+  if ! compose exec -T -e ADMIN_EMAIL="$email" -e ADMIN_PASSWORD="$pw" app node scripts/reset-admin.js; then
+    err "Не вдалося. Якщо вище «Cannot find module» — виберіть 2 «Перезапустити» і повторіть."
+    return 1
+  fi
+  env_set ADMIN_EMAIL "$email" && env_set ADMIN_PASSWORD "$pw"
+  ok "Готово. Вхід: $URL/login.html"
+  say "  Логін: ${B}$email${N}"
+  say "  Пароль: ${B}$pw${N}"
+  say "  ${D}(збережено також у .env у цій папці; старі входи цього адміністратора закрито)${N}"
 }
 
 do_start() {
@@ -243,6 +283,7 @@ menu() {
     say "  7) Оновити з нового архіву в «Завантаженнях»"
     say "  8) Створити значок ZONART на робочому столі"
     say "  9) Стан і версія"
+    say " 10) Скинути пароль адміністратора"
     say "  0) Вийти"
     printf '\nВаш вибір: '
     read -r c || exit 0
@@ -256,6 +297,7 @@ menu() {
       7) do_update ;;
       8) do_icon ;;
       9) do_status ;;
+      10) do_admin ;;
       0|q|Q) exit 0 ;;
       *) warn "Немає такого пункту." ;;
     esac
@@ -277,6 +319,7 @@ case "${1:-menu}" in
   phone) do_phone ;;
   update) do_update ;;
   icon) do_icon ;;
+  admin) do_admin ;;
   menu) menu ;;
-  *) say "Використання: $0 [start|restart|stop|status|logs|open|phone|update|icon]"; exit 2 ;;
+  *) say "Використання: $0 [start|restart|stop|status|logs|open|phone|update|icon|admin]"; exit 2 ;;
 esac

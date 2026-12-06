@@ -1,6 +1,6 @@
 {
   "name": "zonart-imobiliare",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
   "description": "Сайт агентства недвижимости ZONART IMOBILIARE",
   "type": "module",
@@ -11,6 +11,7 @@
     "start": "node src/server.js",
     "build": "node scripts/build.js",
     "build:neon": "node scripts/build-neon.js",
+    "reset-admin": "node scripts/reset-admin.js",
     "deploy:neon": "node scripts/build-neon.js && neon deploy --env .env",
     "dev": "node --watch-path=src --watch-path=migrations src/server.js",
     "migrate": "node scripts/migrate.js",
