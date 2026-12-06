@@ -596,7 +596,7 @@ table.table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .act { font-weight: 700; font-size: .76rem; letter-spacing: .03em; padding: 2px 7px; border-radius: 4px; background: var(--surface-2); white-space: nowrap; }
 .act-DENIED, .act-LOGIN_FAILED { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); }
 .act-LOGIN, .act-REGISTER { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
-.act-READ_SENSITIVE { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-strong); }
+.act-READ_SENSITIVE, .act-PASSWORD_RESET { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-strong); }
 .stat-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
 .stat { padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
 .stat b { display: block; font-family: var(--font-display); font-size: 1.8rem; line-height: 1.1; }
@@ -784,3 +784,19 @@ html.is-leaving .site-main { opacity: 0; transform: translateY(-6px); transition
 .tr-note { font-size: .8rem; color: var(--accent); }
 .input.is-auto, .textarea.is-auto { border-color: var(--accent); border-style: dashed; }
 .is-translating { opacity: .6; }
+
+/* ---------- Сброс пароля (админка) ---------- */
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.pw-pending {
+  display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px;
+  font-size: .78rem; color: var(--accent); border: 1px solid currentColor; white-space: nowrap;
+}
+.temp-pw {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin: 14px 0 10px; padding: 14px 16px; border-radius: 10px;
+  background: var(--surface-2); border: 1px dashed var(--accent);
+}
+.temp-pw-value {
+  flex: 1 1 auto; font-size: 1.35rem; letter-spacing: .08em; user-select: all;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all;
+}

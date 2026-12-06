@@ -97,7 +97,7 @@ export async function registerUser(app, extra = {}) {
   };
   const res = await c.post('/api/auth/register', body);
   if (res.status !== 201) throw new Error(`register: ${res.status} ${JSON.stringify(res.body)}`);
-  return { c, email: body.email, password: body.password };
+  return { c, id: res.body.id, email: body.email, password: body.password };
 }
 
 /** Создаёт сотрудника с ролью через админа и возвращает залогиненного клиента. */
@@ -105,8 +105,11 @@ export async function staff(app, admin, role, name = 'Staff Member') {
   const email = uniqEmail(role);
   const res = await admin.post('/api/admin/users', { full_name: name, email, password: 'Staff12345', role });
   if (res.status !== 201) throw new Error(`staff: ${res.status} ${JSON.stringify(res.body)}`);
+  // Первый вход с паролем от администратора — сразу задаём свой (Staff23456)
   const c = await newClient(app, { email, password: 'Staff12345' });
-  return { c, id: res.body.id, email };
+  const set = await c.post('/api/auth/set-password', { password: 'Staff23456', password_confirm: 'Staff23456' });
+  if (set.status !== 200) throw new Error(`staff set-password: ${set.status} ${JSON.stringify(set.body)}`);
+  return { c, id: res.body.id, email, password: 'Staff23456' };
 }
 
 export async function lastAudit(query, where = 'TRUE', params = []) {

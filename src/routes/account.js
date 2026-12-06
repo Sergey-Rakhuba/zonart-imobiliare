@@ -79,7 +79,7 @@ router.post('/password', async (req, res, next) => {
     if (password !== confirm) return sendError(req, res, 422, 'invalid', { password_confirm: 'password_mismatch' });
     const hash = await hashPassword(password);
     await tx(async (db) => {
-      await db.query('UPDATE users SET password_hash=$1, updated_at=now() WHERE id=$2', [hash, req.user.id]);
+      await db.query('UPDATE users SET password_hash=$1, must_change_password=FALSE, updated_at=now() WHERE id=$2', [hash, req.user.id]);
       await audit(db, req, { action: 'UPDATE', entity: 'user', entityId: req.user.id, field: 'password_hash', oldValue: 'x', newValue: 'x' });
       // Все прочие сессии завершаются
       await db.query('DELETE FROM sessions WHERE user_id=$1 AND id<>$2', [req.user.id, req.user.session_id]);

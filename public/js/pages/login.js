@@ -22,7 +22,7 @@ function googleBlock() {
 
 function render() {
   const root = $('#auth-root');
-  if (state.pending) return renderComplete(root);
+  if (state.pending) return state.pending.need === 'password' ? renderSetPassword(root) : renderComplete(root);
   root.innerHTML = `
     <div class="auth">
       <div class="auth-art" aria-hidden="true">${window.zonartLogo('full')}
@@ -84,6 +84,11 @@ function bindLogin(form) {
     busy(btn, true);
     try {
       const r = await api('POST', '/api/auth/login', { email, password });
+      if (r.needPassword) {
+        state.pending = (await api('GET', '/api/auth/me')).pending;
+        render();
+        return;
+      }
       location.href = destFor(r.role);
     } catch (err) {
       showErrors(form, err);
@@ -157,6 +162,50 @@ function renderComplete(root) {
     try {
       await api('POST', '/api/auth/complete-profile', d);
       location.href = destFor('user');
+    } catch (err) {
+      showErrors(form, err);
+      busy(btn, false);
+    }
+  });
+}
+
+/** Вход по временному паролю от администратора: дальше — только после того, как задан свой пароль. */
+function renderSetPassword(root) {
+  root.innerHTML = `
+    <div class="auth">
+      <div class="auth-art" aria-hidden="true">${window.zonartLogo('full')}
+        <svg class="auth-arc" viewBox="0 0 1000 200" preserveAspectRatio="none"><path d="M-20 200 Q 500 0 1020 200"/></svg></div>
+      <div class="auth-form">
+        <h1 style="font-size:2.2rem">${esc(t('auth.setpw_title'))}</h1>
+        <p class="muted">${esc(state.pending.full_name)} · ${esc(state.pending.email)}</p>
+        <p>${esc(t('auth.setpw_text'))}</p>
+        <form id="setpw-form" novalidate>
+          ${pw('password', t('auth.setpw_new'), 'new-password')}
+          ${pw('password_confirm', t('f.password_confirm'), 'new-password')}
+          <p class="hint" style="margin:-8px 0 14px">${esc(t('f.pw_weak'))}</p>
+          <button class="btn btn--block" type="submit">${esc(t('auth.setpw_btn'))}</button>
+          <button class="btn btn--quiet btn--block" type="button" data-logout style="margin-top:8px">${esc(t('hdr.logout'))}</button>
+        </form>
+      </div>
+    </div>`;
+  pwToggle(root);
+  const form = $('#setpw-form');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearErrors(form);
+    const password = form.password.value;
+    const confirm = form.password_confirm.value;
+    let bad = false;
+    if (!password) { setFieldError(form, 'password', t('f.required')); bad = true; }
+    else if (password.length < 8 || !/\d/.test(password) || !/\p{L}/u.test(password)) { setFieldError(form, 'password', t('f.pw_weak')); bad = true; }
+    if (!confirm) { setFieldError(form, 'password_confirm', t('f.required')); bad = true; }
+    else if (password && password !== confirm) { setFieldError(form, 'password_confirm', t('f.pw_mismatch')); bad = true; }
+    if (bad) return form.querySelector('.has-error input')?.focus();
+    const btn = form.querySelector('[type=submit]');
+    busy(btn, true);
+    try {
+      const r = await api('POST', '/api/auth/set-password', { password, password_confirm: confirm });
+      location.href = destFor(r.role);
     } catch (err) {
       showErrors(form, err);
       busy(btn, false);

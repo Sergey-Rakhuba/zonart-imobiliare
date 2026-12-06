@@ -1,5 +1,5 @@
 import {
-  boot, api, t, esc, $, tabs, modal, toast, busy, showErrors, clearErrors, fmtDate, state, phoneField, onLangChange,
+  boot, api, t, esc, $, tabs, modal, toast, busy, showErrors, clearErrors, fmtDate, state, phoneField, onLangChange, confirmDialog,
 } from '../core.js';
 import { sceneSvg } from '../scenes.js';
 
@@ -38,8 +38,11 @@ async function renderUsers() {
         <td><select class="select" data-role="${u.id}" aria-label="${esc(t('adm.role'))}" style="min-height:36px" ${u.id === state.user.id ? 'disabled' : ''}>
           ${ROLES.map((x) => `<option value="${x}"${u.role === x ? ' selected' : ''}>${esc(t(`role.${x}`))}</option>`).join('')}</select></td>
         <td>${u.is_blocked ? `<span class="act act-DENIED">${esc(t('adm.blocked'))}</span>` : '<span class="status-dot is-on"></span>'}
+          ${u.must_change_password ? `<span class="pw-pending">${esc(t('adm.pw_pending'))}</span>` : ''}
           ${u.is_locked ? `<button class="btn btn--quiet btn--sm" type="button" data-unlock="${u.id}">${esc(t('adm.unlock'))}</button>` : ''}</td>
-        <td>${u.id === state.user.id ? '' : `<button class="btn btn--ghost btn--sm" type="button" data-block="${u.id}" data-state="${u.is_blocked}">${esc(t(u.is_blocked ? 'adm.unblock' : 'adm.block'))}</button>`}</td>
+        <td>${u.id === state.user.id ? '' : `<div class="row-actions">
+          <button class="btn btn--ghost btn--sm" type="button" data-block="${u.id}" data-state="${u.is_blocked}">${esc(t(u.is_blocked ? 'adm.unblock' : 'adm.block'))}</button>
+          <button class="btn btn--quiet btn--sm" type="button" data-reset="${u.id}" data-name="${esc(u.full_name)}" data-email="${esc(u.email)}">${esc(t('adm.reset_pw'))}</button></div>`}</td>
       </tr>`).join('')}</tbody></table></div>
     ${pagerHtml(r, 'data-upage')}`;
   $('#u-filter').addEventListener('submit', (e) => { e.preventDefault(); users.q = e.target.q.value; users.role = e.target.role.value; users.page = 1; renderUsers(); });
@@ -53,7 +56,36 @@ async function renderUsers() {
   p.querySelectorAll('[data-unlock]').forEach((b) => b.addEventListener('click', async () => {
     await api('PATCH', `/api/admin/users/${b.dataset.unlock}`, { unlock: true }); renderUsers();
   }));
+  p.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', () => resetPassword(b.dataset)));
   $('#u-create').addEventListener('click', createUser);
+}
+
+async function resetPassword({ reset: id, name, email }) {
+  const ok = await confirmDialog(t('adm.reset_q').replace('{name}', name), { yes: t('adm.reset_pw'), note: t('adm.reset_note') });
+  if (!ok) return;
+  try {
+    const r = await api('POST', `/api/admin/users/${id}/reset-password`);
+    showTempPassword({ title: t('adm.reset_done'), name, email, password: r.temp_password });
+    renderUsers();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+/** Временный пароль показывается один раз: администратор копирует его и передаёт сотруднику. */
+function showTempPassword({ title, name, email, password }) {
+  const m = modal({
+    title,
+    body: `<p>${esc(name)} · ${esc(email)}</p>
+      <div class="temp-pw"><code class="temp-pw-value" aria-label="${esc(t('adm.temp_pw'))}">${esc(password)}</code>
+        <button class="btn btn--sm" type="button" data-copy>${esc(t('adm.copy'))}</button></div>
+      <p class="muted small">${esc(t('adm.temp_pw_note'))}</p>
+      <div class="modal-actions"><button class="btn btn--ghost" type="button" data-done>${esc(t('f.close'))}</button></div>`,
+  });
+  $('[data-copy]', m.body).addEventListener('click', async (e) => {
+    try { await navigator.clipboard.writeText(password); e.target.textContent = t('adm.copied'); } catch { getSelection().selectAllChildren($('.temp-pw-value', m.body)); }
+  });
+  $('[data-done]', m.body).addEventListener('click', m.close);
 }
 
 function createUser() {
@@ -64,18 +96,22 @@ function createUser() {
     <div class="field"><label for="cu-email">${esc(t('f.email'))}<span class="req">*</span></label><input class="input" id="cu-email" name="email" type="email" required></div>
     ${phoneField({ required: false })}
     <div class="grid-2">
-      <div class="field"><label for="cu-pw">${esc(t('f.password'))}<span class="req">*</span></label><input class="input" id="cu-pw" name="password" type="text" autocomplete="off" required></div>
+      <div class="field"><label for="cu-pw">${esc(t('f.password'))}</label><input class="input" id="cu-pw" name="password" type="text" autocomplete="off" placeholder="${esc(t('adm.pw_auto'))}"></div>
       <div class="field"><label for="cu-role">${esc(t('adm.role'))}</label><select class="select" id="cu-role" name="role">${['agent', 'director', 'admin', 'user'].map((x) => `<option value="${x}">${esc(t(`role.${x}`))}</option>`).join('')}</select></div>
     </div>
+    <p class="muted small">${esc(t('adm.first_login_note'))}</p>
     <div class="modal-actions"><button class="btn" type="submit">${esc(t('f.save'))}</button></div>`;
   const m = modal({ title: t('adm.create_user'), body: form });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     clearErrors(form);
     try {
-      await api('POST', '/api/admin/users', Object.fromEntries(new FormData(form).entries()));
+      const d = Object.fromEntries(new FormData(form).entries());
+      const r = await api('POST', '/api/admin/users', d);
       m.close();
       renderUsers();
+      if (r.temp_password) showTempPassword({ title: t('adm.created'), name: d.full_name, email: d.email, password: r.temp_password });
+      else toast(t('adm.created'), 'ok');
     } catch (err) {
       showErrors(form, err);
     }

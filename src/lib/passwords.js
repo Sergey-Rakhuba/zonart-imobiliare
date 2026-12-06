@@ -29,3 +29,20 @@ export async function dummyVerify(password) {
   await verifyPassword(password, dummy);
   return false;
 }
+
+// Без похожих символов (0/O, 1/l/I), чтобы временный пароль легко продиктовать или переписать.
+const TEMP_LETTERS = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
+const TEMP_DIGITS = '23456789';
+
+/** Временный пароль для выдачи администратором: 12 символов, всегда есть буквы и цифры. */
+export function generateTempPassword(length = 12) {
+  const all = TEMP_LETTERS + TEMP_DIGITS;
+  const pick = (set) => set[crypto.randomInt(set.length)];
+  const chars = [pick(TEMP_LETTERS), pick(TEMP_DIGITS)];
+  while (chars.length < length) chars.push(pick(all));
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}

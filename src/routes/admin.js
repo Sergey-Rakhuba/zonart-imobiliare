@@ -3,7 +3,7 @@ import multer from 'multer';
 import { pool, query, tx } from '../db.js';
 import { audit, auditDiff } from '../lib/audit.js';
 import { sendError } from '../lib/messages.js';
-import { hashPassword } from '../lib/passwords.js';
+import { hashPassword, generateTempPassword } from '../lib/passwords.js';
 import { destroyUserSessions } from '../lib/sessions.js';
 import { processPhoto, MAX_PHOTO_BYTES } from '../lib/images.js';
 import { cleanStr, toInt, validatePassword, EMAIL_RE } from '../lib/validate.js';
@@ -32,7 +32,7 @@ router.get('/users', async (req, res, next) => {
     const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const total = (await query(`SELECT count(*)::int AS n FROM users ${w}`, params)).rows[0].n;
     const { rows } = await query(
-      `SELECT id, email, full_name, role, is_blocked, phone_code, phone, social, created_at,
+      `SELECT id, email, full_name, role, is_blocked, phone_code, phone, social, created_at, must_change_password,
               locked_until > now() AS is_locked, google_sub IS NOT NULL AS has_google
        FROM users ${w} ORDER BY id DESC LIMIT ${perPage} OFFSET ${(page - 1) * perPage}`, params);
     res.json({ items: rows, total, page, pages: Math.max(1, Math.ceil(total / perPage)) });
@@ -50,22 +50,52 @@ router.post('/users', async (req, res, next) => {
     const role = ROLES.includes(b.role) ? b.role : null;
     if (!EMAIL_RE.test(email)) fields.email = 'email';
     if (fullName.split(' ').filter((x) => x.length >= 2).length < 2) fields.full_name = 'full_name';
-    if (!validatePassword(b.password)) fields.password = 'password_weak';
+    // Пароль можно не задавать — сгенерируем временный. В любом случае при первом входе
+    // сотрудник обязан сменить его на свой.
+    const generated = !b.password;
+    const password = generated ? generateTempPassword() : b.password;
+    if (!validatePassword(password)) fields.password = 'password_weak';
     if (!role) fields.role = 'required';
     let phone = null;
     if (b.phone) { phone = normalizePhone(b.phone_country || 'MD', b.phone); if (!phone.ok) fields.phone = 'phone'; }
     if (Object.keys(fields).length) return sendError(req, res, 422, 'invalid', fields);
-    const hash = await hashPassword(b.password);
+    const hash = await hashPassword(password);
     const id = await tx(async (db) => {
       const { rows } = await db.query(
-        `INSERT INTO users (email, full_name, password_hash, role, phone_code, phone) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+        `INSERT INTO users (email, full_name, password_hash, role, phone_code, phone, must_change_password) VALUES ($1,$2,$3,$4,$5,$6,TRUE) RETURNING id`,
         [email, fullName, hash, role, phone?.code || null, phone?.number || null]);
       await auditDiff(db, req, { action: 'CREATE', entity: 'user', entityId: rows[0].id, before: {}, after: { email, full_name: fullName, role } });
       return rows[0].id;
     });
-    res.status(201).json({ ok: true, id });
+    res.status(201).json({ ok: true, id, ...(generated && { temp_password: password }) });
   } catch (err) {
     if (err.code === '23505') return sendError(req, res, 409, 'email_taken', { email: 'email_taken' });
+    next(err);
+  }
+});
+
+/**
+ * Сброс пароля: выдаётся временный пароль (показывается администратору один раз),
+ * все сессии пользователя закрываются, при следующем входе он обязан задать свой пароль.
+ */
+router.post('/users/:id/reset-password', async (req, res, next) => {
+  try {
+    const id = toInt(req.params.id, { min: 1 });
+    if (id === Number(req.user.id)) return sendError(req, res, 409, 'self_reset');
+    const temp = generateTempPassword();
+    const hash = await hashPassword(temp);
+    const found = await tx(async (db) => {
+      const { rowCount } = await db.query(
+        `UPDATE users SET password_hash=$1, must_change_password=TRUE, failed_logins=0, locked_until=NULL, updated_at=now() WHERE id=$2`,
+        [hash, id || 0]);
+      if (!rowCount) return false;
+      await destroyUserSessions(db, id);
+      await audit(db, req, { action: 'PASSWORD_RESET', entity: 'user', entityId: id, field: 'password_hash', oldValue: 'x', newValue: 'temporary' });
+      return true;
+    });
+    if (!found) return sendError(req, res, 404, 'not_found');
+    res.json({ ok: true, temp_password: temp });
+  } catch (err) {
     next(err);
   }
 });

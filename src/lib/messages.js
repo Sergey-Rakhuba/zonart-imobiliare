@@ -56,6 +56,16 @@ const M = {
   google_failed: { ro: 'Nu am putut verifica contul Google', ru: 'Не удалось проверить аккаунт Google', en: 'Could not verify the Google account' },
   phone_needed: { ro: 'Completați numărul de telefon pentru a finaliza autentificarea', ru: 'Укажите телефон, чтобы завершить вход', en: 'Add your phone number to finish signing in' },
   message_short: { ro: 'Mesajul este prea scurt', ru: 'Сообщение слишком короткое', en: 'The message is too short' },
+  password_same: {
+    ro: 'Noua parolă trebuie să difere de cea temporară',
+    ru: 'Новый пароль должен отличаться от временного',
+    en: 'The new password must differ from the temporary one',
+  },
+  self_reset: {
+    ro: 'Parola proprie se schimbă în cabinetul personal',
+    ru: 'Свой пароль меняйте в личном кабинете',
+    en: 'Change your own password in your account',
+  },
   last_admin: { ro: 'Nu puteți elimina ultimul administrator', ru: 'Нельзя убрать последнего администратора', en: 'You cannot remove the last administrator' },
   server: { ro: 'Eroare de server', ru: 'Ошибка сервера', en: 'Server error' },
 };

@@ -46,12 +46,12 @@ export function csrf(req, res, next) {
   next();
 }
 
-/** Подгружает пользователя из сессии. Сессия «pending_phone» не считается полноценным входом. */
+/** Подгружает пользователя из сессии. Сессии «pending_phone» и «pending_password» не считаются полноценным входом. */
 export async function attachUser(req, _res, next) {
   try {
     const s = await loadSession(req);
     if (s && s.stage === 'full') req.user = s;
-    else if (s && s.stage === 'pending_phone') req.pendingUser = s;
+    else if (s) req.pendingUser = s;
     next();
   } catch (err) {
     next(err);

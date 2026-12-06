@@ -357,6 +357,56 @@ test('агент добавляет соцсети в профиле → ико�
   if (isMobile) await noHorizontalScroll(page);
 });
 
+test('админ создаёт сотрудника и сбрасывает пароль → при входе сотрудник задаёт свой пароль', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'таблица пользователей проверяется на компьютере');
+  const email = `reset${Date.now()}@example.com`;
+  await login(page, ADMIN);
+  await expect(page).toHaveURL(/admin\.html/);
+  await page.getByRole('button', { name: 'Создать сотрудника' }).click();
+  const dlg = page.locator('.modal');
+  await dlg.locator('input[name="full_name"]').fill('Sergiu Resetat');
+  await dlg.locator('input[name="email"]').fill(email);
+  await dlg.locator('select[name="role"]').selectOption('agent');
+  await dlg.getByRole('button', { name: 'Сохранить' }).click();
+  // пароль не задан — показан сгенерированный
+  await expect(page.getByRole('heading', { name: 'Учётная запись создана' })).toBeVisible();
+  const firstTemp = (await page.locator('.temp-pw-value').textContent()).trim();
+  expect(firstTemp).toMatch(/^[A-Za-z2-9]{12}$/);
+  await page.locator('[data-done]').click();
+
+  // сброс пароля из таблицы: подтверждение → новый временный пароль, отметка «ждёт нового пароля»
+  const row = page.locator('tr', { hasText: email });
+  await expect(row).toContainText('ждёт нового пароля');
+  await row.getByRole('button', { name: 'Сбросить пароль' }).click();
+  await expect(page.getByRole('heading', { name: 'Сбросить пароль для Sergiu Resetat?' })).toBeVisible();
+  await page.locator('.modal [data-yes]').click();
+  await expect(page.getByRole('heading', { name: 'Пароль сброшен' })).toBeVisible();
+  const temp = (await page.locator('.temp-pw-value').textContent()).trim();
+  expect(temp).not.toBe(firstTemp);
+  await page.context().clearCookies();
+
+  // старый временный пароль не действует, новый ведёт на экран «Задайте свой пароль»
+  await login(page, { email, password: firstTemp });
+  await expect(page.locator('#login-form .field-error, #login-form .form-error').filter({ hasText: /./ }).first()).toBeVisible();
+  await login(page, { email, password: temp });
+  await expect(page.getByRole('heading', { name: 'Задайте свой пароль' })).toBeVisible();
+  await page.goto('/agent.html');
+  await expect(page).toHaveURL(/login\.html/);
+  await expect(page.getByRole('heading', { name: 'Задайте свой пароль' })).toBeVisible();
+  const form = page.locator('#setpw-form');
+  await form.locator('#password').fill(temp);
+  await form.locator('#password_confirm').fill(temp);
+  await form.getByRole('button', { name: 'Сохранить пароль и войти' }).click();
+  await expect(form.locator('.field-error').first()).toContainText('отличаться');
+  await form.locator('#password').fill('Sergiu2026');
+  await form.locator('#password_confirm').fill('Sergiu2026');
+  await form.getByRole('button', { name: 'Сохранить пароль и войти' }).click();
+  await expect(page).toHaveURL(/agent\.html/);
+  await page.context().clearCookies();
+  await login(page, { email, password: 'Sergiu2026' });
+  await expect(page).toHaveURL(/agent\.html/);
+});
+
 test('закрытые страницы без входа ведут на вход', async ({ page }) => {
   await page.goto('/agent.html');
   await expect(page).toHaveURL(/login\.html\?next=%2Fagent\.html/);

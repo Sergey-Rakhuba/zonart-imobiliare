@@ -204,12 +204,12 @@ export function modal({ title, body, wide = false, onClose } = {}) {
   return { root, body: bodyEl, close };
 }
 
-export function confirmDialog(text) {
+export function confirmDialog(text, { yes, note } = {}) {
   return new Promise((resolve) => {
     let answered = false;
     const m = modal({
       title: text,
-      body: `<div class="modal-actions"><button class="btn btn--ghost" data-no type="button">${esc(t('f.cancel'))}</button><button class="btn btn--danger" data-yes type="button">${esc(t('ag.delete'))}</button></div>`,
+      body: `${note ? `<p class="muted">${esc(note)}</p>` : ''}<div class="modal-actions"><button class="btn btn--ghost" data-no type="button">${esc(t('f.cancel'))}</button><button class="btn btn--danger" data-yes type="button">${esc(yes || t('ag.delete'))}</button></div>`,
       onClose: () => { if (!answered) resolve(false); },
     });
     $('[data-yes]', m.body).onclick = () => { answered = true; resolve(true); m.close(); };

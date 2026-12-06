@@ -6,7 +6,7 @@ import { audit } from '../lib/audit.js';
 import { sendError, langOf } from '../lib/messages.js';
 import { hashPassword, verifyPassword, dummyVerify } from '../lib/passwords.js';
 import { createSession, destroySession, loadSession, sha256 } from '../lib/sessions.js';
-import { validateRegistration, validatePhoneFields, cleanStr, EMAIL_RE } from '../lib/validate.js';
+import { validateRegistration, validatePhoneFields, validatePassword, cleanStr, EMAIL_RE } from '../lib/validate.js';
 import { authLimiter } from '../middleware/security.js';
 import { publicSocials } from '../lib/socials.js';
 
@@ -25,7 +25,10 @@ export function publicUser(u) {
 router.get('/me', (req, res) => {
   res.json({
     user: publicUser(req.user),
-    pending: req.pendingUser ? { full_name: req.pendingUser.full_name, email: req.pendingUser.email } : null,
+    pending: req.pendingUser ? {
+      full_name: req.pendingUser.full_name, email: req.pendingUser.email, role: req.pendingUser.role,
+      need: req.pendingUser.stage === 'pending_password' ? 'password' : 'phone',
+    } : null,
   });
 });
 
@@ -65,7 +68,7 @@ router.post('/login', authLimiter, async (req, res, next) => {
       return sendError(req, res, 422, 'invalid', { ...(!email && { email: 'required' }), ...(!password && { password: 'required' }) });
     }
     const { rows } = await query(
-      `SELECT id, role, password_hash, is_blocked, failed_logins, locked_until, locked_until > now() AS is_locked
+      `SELECT id, role, password_hash, is_blocked, failed_logins, locked_until, locked_until > now() AS is_locked, must_change_password
        FROM users WHERE lower(email)=lower($1)`, [email]);
     const u = rows[0];
     if (!u) {
@@ -97,12 +100,14 @@ router.post('/login', authLimiter, async (req, res, next) => {
       await audit(null, req, { actor, action: 'LOGIN_FAILED', entity: 'user', entityId: u.id, field: 'reason', newValue: 'blocked' });
       return sendError(req, res, 403, 'blocked');
     }
+    // Вход по временному паролю от администратора: доступ откроется только после смены пароля
+    const stage = u.must_change_password ? 'pending_password' : 'full';
     await tx(async (db) => {
       await db.query('UPDATE users SET failed_logins=0, locked_until=NULL WHERE id=$1', [u.id]);
-      await audit(db, req, { actor, action: 'LOGIN', entity: 'user', entityId: u.id, field: 'method', newValue: 'password' });
-      await createSession(db, res, req, u.id);
+      await audit(db, req, { actor, action: stage === 'full' ? 'LOGIN' : 'LOGIN_PENDING', entity: 'user', entityId: u.id, field: 'method', newValue: stage === 'full' ? 'password' : 'temporary password' });
+      await createSession(db, res, req, u.id, stage);
     });
-    res.json({ ok: true, role: u.role });
+    res.json({ ok: true, role: u.role, needPassword: stage === 'pending_password' });
   } catch (err) {
     next(err);
   }
@@ -194,6 +199,36 @@ router.post('/complete-profile', authLimiter, async (req, res, next) => {
       await audit(db, req, { actor, action: 'LOGIN', entity: 'user', entityId: s.id, field: 'method', newValue: 'google' });
     });
     res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Первый вход после выдачи пароля администратором: пользователь задаёт свой пароль, временный перестаёт действовать. */
+router.post('/set-password', authLimiter, async (req, res, next) => {
+  try {
+    const s = req.pendingUser;
+    if (!s || s.stage !== 'pending_password') return sendError(req, res, 401, 'unauthorized');
+    const { password, password_confirm: confirm } = req.body || {};
+    const fields = {};
+    if (!password) fields.password = 'required';
+    else if (!validatePassword(password)) fields.password = 'password_weak';
+    if (!confirm) fields.password_confirm = 'required';
+    else if (password && confirm !== password) fields.password_confirm = 'password_mismatch';
+    if (Object.keys(fields).length) return sendError(req, res, 422, 'invalid', fields);
+    const { rows } = await query('SELECT password_hash FROM users WHERE id=$1', [s.id]);
+    if (await verifyPassword(password, rows[0]?.password_hash)) return sendError(req, res, 422, 'invalid', { password: 'password_same' });
+    const hash = await hashPassword(password);
+    const actor = { actor_id: s.id, actor_role: s.role, ip: req.ip };
+    await tx(async (db) => {
+      await db.query('UPDATE users SET password_hash=$1, must_change_password=FALSE, updated_at=now() WHERE id=$2', [hash, s.id]);
+      await audit(db, req, { actor, action: 'UPDATE', entity: 'user', entityId: s.id, field: 'password_hash', oldValue: 'temporary', newValue: 'set by user' });
+      // остальные сессии этого пользователя (если входил с временным паролем с других устройств) закрываем
+      await db.query('DELETE FROM sessions WHERE user_id=$1 AND id<>$2', [s.id, s.session_id]);
+      await db.query(`UPDATE sessions SET stage='full' WHERE id=$1`, [s.session_id]);
+      await audit(db, req, { actor, action: 'LOGIN', entity: 'user', entityId: s.id, field: 'method', newValue: 'password' });
+    });
+    res.json({ ok: true, role: s.role });
   } catch (err) {
     next(err);
   }
