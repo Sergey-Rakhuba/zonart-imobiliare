@@ -7,6 +7,7 @@ import { cleanStr, toInt, validatePassword, validatePhoneFields } from '../lib/v
 import { requireAuth } from '../middleware/security.js';
 import { normalizeSocials, NETWORKS } from '../lib/socials.js';
 import { publicUser } from './auth.js';
+import { botToken, getSetting, pollUpdates, newLinkCode, TelegramError } from '../lib/telegram.js';
 
 export const router = express.Router();
 router.use(requireAuth);
@@ -62,6 +63,73 @@ router.patch('/profile', async (req, res, next) => {
         await auditDiff(db, req, { entity: 'user', entityId: req.user.id, before: flat(before.socials), after: flat(socials) });
       }
     });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Личный Telegram агента (для рекламы своих объявлений) ----------
+// Агент открывает ссылку t.me/<бот>?start=<код>, жмёт «Start» — бот узнаёт его chat_id.
+
+function agentOnly(req, res) {
+  if (['agent', 'admin'].includes(req.user.role)) return true;
+  sendError(req, res, 403, 'forbidden');
+  return false;
+}
+
+router.get('/telegram', async (req, res, next) => {
+  try {
+    if (!agentOnly(req, res)) return;
+    const configured = Boolean(await botToken());
+    res.json({
+      configured,
+      bot: configured ? (await getSetting('telegram_bot_username')) || '' : '',
+      linked: Boolean(req.user.telegram_chat_id),
+      username: req.user.telegram_username || '',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/telegram/link', async (req, res, next) => {
+  try {
+    if (!agentOnly(req, res)) return;
+    const bot = await getSetting('telegram_bot_username');
+    if (!(await botToken()) || !bot) return sendError(req, res, 409, 'tg_not_configured');
+    const code = newLinkCode();
+    await query("UPDATE users SET telegram_link_code=$2, telegram_link_expires=now() + interval '30 minutes' WHERE id=$1", [req.user.id, code]);
+    res.json({ url: `https://t.me/${bot}?start=${code}`, bot });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/telegram/check', async (req, res, next) => {
+  try {
+    if (!agentOnly(req, res)) return;
+    try {
+      await pollUpdates();
+    } catch (err) {
+      if (err instanceof TelegramError) return sendError(req, res, err.code === 'tg_not_configured' ? 409 : 502, err.code);
+      throw err;
+    }
+    const u = (await query('SELECT telegram_chat_id, telegram_username FROM users WHERE id=$1', [req.user.id])).rows[0];
+    if (u.telegram_chat_id && u.telegram_chat_id !== req.user.telegram_chat_id) {
+      await audit(null, req, { action: 'UPDATE', entity: 'user', entityId: req.user.id, field: 'telegram', newValue: u.telegram_username ? `@${u.telegram_username}` : 'linked' });
+    }
+    res.json({ linked: Boolean(u.telegram_chat_id), username: u.telegram_username || '' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/telegram', async (req, res, next) => {
+  try {
+    const before = req.user.telegram_username ? `@${req.user.telegram_username}` : (req.user.telegram_chat_id ? 'linked' : null);
+    await query('UPDATE users SET telegram_chat_id=NULL, telegram_username=NULL, telegram_link_code=NULL, telegram_link_expires=NULL WHERE id=$1', [req.user.id]);
+    if (before) await audit(null, req, { action: 'UPDATE', entity: 'user', entityId: req.user.id, field: 'telegram', oldValue: before, newValue: null });
     res.json({ ok: true });
   } catch (err) {
     next(err);

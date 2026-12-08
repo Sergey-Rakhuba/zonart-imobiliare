@@ -104,6 +104,53 @@ function socialsFieldset(socials) {
   </fieldset>`;
 }
 
+/** Личный Telegram агента: бот присылает туда рекламные посты. */
+async function renderTgLink(box, prefetched) {
+  const s = prefetched || await api('GET', '/api/account/telegram');
+  const head = `<h2>${esc(t('tg.my_title'))}</h2><p class="hint">${esc(t('tg.my_hint'))}</p>`;
+  if (!s.configured) { box.innerHTML = `${head}<p class="muted">${esc(t('tg.off'))}</p>`; return; }
+  if (s.linked) {
+    box.innerHTML = `${head}<div class="tg-status"><span class="promo-ico soc--telegram">${ICONS.telegram}</span>
+      <span>${esc(t('tg.connected'))}${s.username ? `: <strong>@${esc(s.username)}</strong>` : ''}</span>
+      <button class="btn btn--quiet btn--sm" type="button" data-unlink>${esc(t('tg.unlink'))}</button></div>`;
+    $('[data-unlink]', box).addEventListener('click', async (e) => {
+      busy(e.currentTarget, true);
+      try { await api('DELETE', '/api/account/telegram'); renderTgLink(box, { ...s, linked: false, username: '' }); } catch (err) { toast(err.message, 'error'); busy(e.currentTarget, false); }
+    });
+    return;
+  }
+  box.innerHTML = `${head}<div class="tg-inline"><a class="btn" data-link href="#" target="_blank" rel="noopener">${ICONS.telegram}${esc(t('tg.link'))}</a></div>
+    <div data-step hidden><p class="hint">${esc(t('tg.link_step'))}</p>
+    <button class="btn btn--ghost btn--sm" type="button" data-check>${esc(t('tg.check'))}</button></div>`;
+  const link = $('[data-link]', box);
+  let polling = null;
+  const check = async (manual) => {
+    try {
+      const r = await api('POST', '/api/account/telegram/check');
+      if (r.linked) { clearInterval(polling); toast(t('tg.connected'), 'ok'); renderTgLink(box, { ...s, linked: true, username: r.username }); return; }
+      if (manual) toast(t('tg.not_yet'), 'info');
+    } catch (err) {
+      if (manual) toast(err.message, 'error');
+    }
+  };
+  // Ссылку с кодом получаем заранее, чтобы клик открыл Telegram сразу (без блокировки всплывающих окон)
+  try {
+    const { url } = await api('POST', '/api/account/telegram/link');
+    link.href = url;
+  } catch (err) {
+    box.insertAdjacentHTML('beforeend', `<p class="form-error">${esc(err.message)}</p>`);
+    link.remove();
+    return;
+  }
+  link.addEventListener('click', () => {
+    $('[data-step]', box).hidden = false;
+    clearInterval(polling);
+    let n = 0;
+    polling = setInterval(() => { n += 1; if (n > 20 || !box.isConnected) clearInterval(polling); else check(false); }, 4000);
+  });
+  $('[data-check]', box).addEventListener('click', async (e) => { busy(e.currentTarget, true); await check(true); busy(e.currentTarget, false); });
+}
+
 async function renderProfile() {
   const u = state.user;
   const p = $('#p-profile');
@@ -120,6 +167,7 @@ async function renderProfile() {
       ${u.role === 'agent' ? socialsFieldset(u.socials || {}) : ''}
       <button class="btn" type="submit">${esc(t('f.save'))}</button>
     </form>
+    ${['agent', 'admin'].includes(u.role) ? '<section class="panel" id="tg-link"></section>' : ''}
     <form class="panel" id="pw-form" novalidate>
       <h2>${esc(t('acc.password'))}</h2>
       ${u.has_password ? pwField('current', t('acc.current_pw'), 'current-password') : ''}
@@ -129,6 +177,7 @@ async function renderProfile() {
       <button class="btn btn--ghost" type="submit">${esc(t('f.save'))}</button>
     </form></div>`;
   pwToggle(p);
+  if ($('#tg-link')) renderTgLink($('#tg-link')).catch(() => {});
   const form = $('#profile-form');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

@@ -34,7 +34,7 @@ export async function loadSession(req) {
   if (!token || typeof token !== 'string' || token.length > 100) return null;
   const { rows } = await query(
     `SELECT s.id AS session_id, s.stage, u.id, u.email, u.full_name, u.role, u.is_blocked, u.phone, u.phone_code,
-            u.social, u.socials, u.lang, u.password_hash IS NOT NULL AS has_password, u.google_sub IS NOT NULL AS has_google
+            u.social, u.socials, u.lang, u.telegram_chat_id, u.telegram_username, u.password_hash IS NOT NULL AS has_password, u.google_sub IS NOT NULL AS has_google
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1 AND s.expires_at > now()`,
     [sha256(token)],

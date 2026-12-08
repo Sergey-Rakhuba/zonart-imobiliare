@@ -2,7 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import { pool, query, tx } from '../db.js';
 import { audit, auditDiff, auditOnce } from '../lib/audit.js';
-import { sendError } from '../lib/messages.js';
+import { sendError, langOf } from '../lib/messages.js';
 import { hashPassword, generateTempPassword } from '../lib/passwords.js';
 import { destroyUserSessions } from '../lib/sessions.js';
 import { processPhoto, MAX_PHOTO_BYTES } from '../lib/images.js';
@@ -11,6 +11,10 @@ import { normalizePhone } from '../../public/js/countries.js';
 import { listMigrations } from '../lib/migrate.js';
 import { createBackup, backupName, TABLES } from '../lib/backup.js';
 import { requireRole } from '../middleware/security.js';
+import { config } from '../config.js';
+import {
+  botToken, getSetting, setSetting, getMe, pollUpdates, sendText, isPublicUrl, escapeHtml, TelegramError,
+} from '../lib/telegram.js';
 
 export const router = express.Router();
 router.use(requireRole('admin'));
@@ -359,6 +363,115 @@ router.patch('/contacts/:id', async (req, res, next) => {
     next(err);
   }
 });
+
+// ---------- Telegram-бот для рекламы ----------
+
+export function tgError(req, res, err) {
+  if (err instanceof TelegramError) return sendError(req, res, err.code === 'tg_not_configured' ? 409 : 502, err.code);
+  throw err;
+}
+
+async function telegramState() {
+  const token = await botToken();
+  const { rows: chats } = await query(
+    `SELECT chat_id, type, title, username, active, updated_at FROM telegram_chats
+     ORDER BY active DESC, (type = 'private'), updated_at DESC LIMIT 50`);
+  const groupId = await getSetting('telegram_group_id');
+  return {
+    configured: Boolean(token),
+    from_env: Boolean(token) && !(await getSetting('telegram_bot_token')),
+    bot: token ? { username: await getSetting('telegram_bot_username') || '' } : null,
+    group: groupId ? { chat_id: groupId, title: await getSetting('telegram_group_title') || groupId } : null,
+    chats,
+    app_url: config.appUrl,
+    public_url: isPublicUrl(config.appUrl),
+  };
+}
+
+router.get('/telegram', async (_req, res, next) => {
+  try {
+    res.json(await telegramState());
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/telegram/token', async (req, res, next) => {
+  try {
+    const token = cleanStr(req.body?.token, 100);
+    if (token && !/^\d{5,15}:[A-Za-z0-9_-]{30,60}$/.test(token)) return sendError(req, res, 422, 'invalid', { token: 'invalid' });
+    let me = null;
+    if (token) {
+      try {
+        me = await getMe(token);
+      } catch (err) {
+        return tgError(req, res, err);
+      }
+    }
+    await tx(async (db) => {
+      await setSetting(db, 'telegram_bot_token', token || null);
+      await setSetting(db, 'telegram_bot_username', me?.username || null);
+      await setSetting(db, 'telegram_offset', null); // у нового бота своя очередь обновлений
+      // Значение токена в журнал не пишем — только имя бота
+      await audit(db, req, { action: 'UPDATE', entity: 'settings', field: 'telegram_bot', newValue: me ? `@${me.username}` : '—' });
+    });
+    if (token) await pollUpdates(token).catch(() => {}); // сразу подтягиваем чаты, где бот уже есть
+    res.json(await telegramState());
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Забирает новые сообщения бота: группы, куда его добавили, и личные /start агентов. */
+router.post('/telegram/refresh', async (req, res, next) => {
+  try {
+    try {
+      await pollUpdates();
+    } catch (err) {
+      return tgError(req, res, err);
+    }
+    res.json(await telegramState());
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/telegram/group', async (req, res, next) => {
+  try {
+    const id = req.body?.chat_id == null || req.body.chat_id === '' ? null : String(req.body.chat_id);
+    let title = null;
+    if (id) {
+      const { rows } = await query("SELECT title FROM telegram_chats WHERE chat_id=$1 AND active", [id]);
+      if (!rows[0]) return sendError(req, res, 404, 'not_found');
+      title = rows[0].title;
+    }
+    const before = await getSetting('telegram_group_title');
+    await tx(async (db) => {
+      await setSetting(db, 'telegram_group_id', id);
+      await setSetting(db, 'telegram_group_title', title);
+      await audit(db, req, { action: 'UPDATE', entity: 'settings', field: 'telegram_group', oldValue: before, newValue: title });
+    });
+    res.json(await telegramState());
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/telegram/test', async (req, res, next) => {
+  try {
+    const groupId = await getSetting('telegram_group_id');
+    if (!groupId) return sendError(req, res, 409, 'tg_not_configured');
+    try {
+      await sendText(await botToken(), groupId, `✅ <b>ZONART</b>: ${escapeHtml(TEST_TEXT[langOf(req)])}\n${escapeHtml(config.appUrl)}`);
+    } catch (err) {
+      return tgError(req, res, err);
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+const TEST_TEXT = { ro: 'botul este conectat la grup', ru: 'бот подключён к группе', en: 'the bot is connected to the group' };
 
 // ---------- База данных ----------
 

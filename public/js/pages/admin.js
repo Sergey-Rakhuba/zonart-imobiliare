@@ -1,5 +1,5 @@
 import {
-  boot, api, t, esc, $, tabs, modal, toast, busy, showErrors, clearErrors, fmtDate, state, phoneField, onLangChange, confirmDialog,
+  boot, api, t, esc, $, tabs, modal, toast, busy, showErrors, clearErrors, fmtDate, state, phoneField, onLangChange, confirmDialog, ICONS,
 } from '../core.js';
 import { sceneSvg } from '../scenes.js';
 
@@ -361,7 +361,78 @@ async function renderDb() {
   });
 }
 
-const loaders = { users: renderUsers, events: renderEvents, texts: renderTexts, slides: renderSlides, contacts: renderContacts, db: renderDb };
+// ===================== Telegram-бот =====================
+async function renderTelegram(prefetched) {
+  const p = $('#p-telegram');
+  const s = prefetched || await api('GET', '/api/admin/telegram');
+  const chatRow = (c) => {
+    const chosen = s.group?.chat_id === c.chat_id;
+    const kind = c.type === 'private' ? t('tg.private') : (c.username ? `@${c.username}` : c.type);
+    return `<li class="${chosen ? 'is-chosen' : ''}${c.active ? '' : ' is-gone'}">
+      <span class="promo-ico soc--telegram">${ICONS.telegram}</span>
+      <span><strong>${esc(c.title)}</strong><small>${esc(kind)}${c.type === 'private' && c.username ? ` · @${esc(c.username)}` : ''}${c.active ? '' : ` · ${esc(t('tg.left'))}`}</small></span>
+      ${chosen ? `<span class="tg-badge">${esc(t('tg.chosen'))}</span>`
+        : (c.active ? `<button class="btn btn--ghost btn--sm" type="button" data-chat="${esc(c.chat_id)}">${esc(t('tg.choose'))}</button>` : '<span></span>')}
+    </li>`;
+  };
+  p.innerHTML = `<div class="tg-panel">
+    ${s.public_url ? '' : `<p class="tg-warn">${esc(t('tg.local', { url: s.app_url }))}</p>`}
+    <section class="panel">
+      <h2>${esc(t('tg.bot'))}</h2>
+      ${s.configured ? `<div class="tg-status"><span class="promo-ico soc--telegram">${ICONS.telegram}</span>
+          <span>${esc(t('tg.connected'))}: <strong>@${esc(s.bot?.username || '…')}</strong>${s.from_env ? ` <span class="muted small">(${esc(t('tg.from_env'))})</span>` : ''}</span>
+          ${s.from_env ? '' : `<button class="btn btn--quiet btn--sm" type="button" id="tg-off">${esc(t('tg.disconnect'))}</button>`}</div>` : ''}
+      <form id="tg-token-form" class="tg-inline" novalidate ${s.configured ? 'hidden' : ''}>
+        <div class="field"><label for="tg-token">${esc(t('tg.token'))}</label>
+          <input class="input" id="tg-token" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="123456789:AA…"></div>
+        <button class="btn" type="submit">${esc(t('tg.save'))}</button>
+      </form>
+      ${s.configured && !s.from_env ? `<button class="btn btn--quiet btn--sm" type="button" id="tg-replace">${esc(t('tg.replace'))}</button>` : ''}
+      <p class="hint">${esc(t('tg.token_hint'))}</p>
+    </section>
+    ${s.configured ? `<section class="panel">
+      <h2>${esc(t('tg.group'))}</h2>
+      <p class="hint">${esc(t('tg.group_hint'))}</p>
+      ${s.chats.length ? `<ul class="tg-chats">${s.chats.map(chatRow).join('')}</ul>` : `<p class="muted">${esc(t('tg.no_chats'))}</p>`}
+      <div class="modal-actions" style="justify-content:flex-start;margin-top:14px">
+        <button class="btn btn--ghost btn--sm" type="button" id="tg-refresh">${esc(t('tg.refresh'))}</button>
+        ${s.group ? `<button class="btn btn--sm" type="button" id="tg-test">${esc(t('tg.test'))}</button>` : ''}
+      </div>
+    </section>` : ''}
+  </div>`;
+  const act = (sel, fn) => $(sel, p)?.addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    busy(b, true);
+    try { await fn(b); } catch (err) { toast(err.message, 'error'); busy(b, false); }
+  });
+  $('#tg-token-form', p).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    clearErrors(form);
+    const btn = $('button[type=submit]', form);
+    busy(btn, true);
+    try {
+      renderTelegram(await api('PUT', '/api/admin/telegram/token', { token: form.elements.token.value.trim() }));
+      toast(t('tg.connected'), 'ok');
+    } catch (err) {
+      showErrors(form, err);
+      busy(btn, false);
+    }
+  });
+  act('#tg-replace', async () => { $('#tg-token-form', p).hidden = false; $('#tg-token', p).focus(); $('#tg-replace', p).remove(); });
+  act('#tg-off', async () => {
+    if (!(await confirmDialog(t('tg.disconnect'), { yes: t('tg.disconnect') }))) { renderTelegram(s); return; }
+    renderTelegram(await api('PUT', '/api/admin/telegram/token', { token: '' }));
+  });
+  act('#tg-refresh', async () => renderTelegram(await api('POST', '/api/admin/telegram/refresh')));
+  act('#tg-test', async (b) => { await api('POST', '/api/admin/telegram/test'); toast(t('tg.test_ok'), 'ok'); busy(b, false); });
+  p.querySelectorAll('[data-chat]').forEach((b) => b.addEventListener('click', async () => {
+    busy(b, true);
+    try { renderTelegram(await api('PUT', '/api/admin/telegram/group', { chat_id: b.dataset.chat })); } catch (err) { toast(err.message, 'error'); busy(b, false); }
+  }));
+}
+
+const loaders = { users: renderUsers, events: renderEvents, texts: renderTexts, slides: renderSlides, contacts: renderContacts, telegram: () => renderTelegram(), db: renderDb };
 await boot({ requireRole: ['admin'] });
 const adminTabs = tabs($('#adm-root'), { onChange: (id) => { currentTab = id; loaders[id]().catch((err) => toast(err.message, 'error')); } });
 onLangChange(() => { $('#p-events').innerHTML = ''; loaders[currentTab](); });

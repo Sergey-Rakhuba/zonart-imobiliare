@@ -15,6 +15,11 @@
 
   // ---- Язык: сохранённый выбор, иначе язык браузера ----
   var lang = store.get('zonart.lang');
+  // Ссылка из рекламного поста несёт язык поста (?lang=ru), если посетитель язык ещё не выбирал
+  if (['ro', 'ru', 'en'].indexOf(lang) < 0) {
+    var q = /[?&]lang=(ro|ru|en)\b/.exec(location.search);
+    if (q) lang = q[1];
+  }
   if (['ro', 'ru', 'en'].indexOf(lang) < 0) {
     var langs = (navigator.languages || [navigator.language || 'ro']).map(function (l) { return String(l).slice(0, 2).toLowerCase(); });
     lang = 'ro';

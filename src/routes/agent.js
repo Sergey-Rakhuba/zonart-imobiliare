@@ -2,11 +2,17 @@ import express from 'express';
 import multer from 'multer';
 import { query, tx } from '../db.js';
 import { audit, auditDiff, auditDenied } from '../lib/audit.js';
-import { sendError, HttpError } from '../lib/messages.js';
+import { sendError, HttpError, t as sendErrorText } from '../lib/messages.js';
 import { processPhoto, MAX_PHOTO_BYTES } from '../lib/images.js';
 import { cleanStr, toInt, toNum } from '../lib/validate.js';
 import { requireRole, translateLimiter } from '../middleware/security.js';
 import { translateText, TranslateError, LANGS } from '../lib/translate.js';
+import { config } from '../config.js';
+import { publicSocials } from '../lib/socials.js';
+import { botToken, getSetting, sendPost, TelegramError } from '../lib/telegram.js';
+import { buildPosts, promoLang, PROMO_NETWORKS } from '../../public/js/promo.js';
+import { sniff } from '../lib/images.js';
+import sharp from 'sharp';
 
 export const router = express.Router();
 router.use(requireRole('agent', 'admin'));
@@ -447,4 +453,110 @@ router.post('/photos/:pid/cover', async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+// ---------- Реклама объявления ----------
+// Telegram (общая группа и личный Telegram агента) — ботом с сервера.
+// Остальные сети браузер открывает сам «в 1 клик»; сюда они приходят только для журнала.
+
+const promoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PHOTO_BYTES, files: 1 } });
+
+/** Данные для окна «Рекламировать»: объявление, куда можно отправить, соцсети агента. */
+router.get('/listings/:id/promote', async (req, res, next) => {
+  try {
+    const l = await owned(req, res, 'listings', req.params.id, 'listing');
+    if (!l) return;
+    const configured = Boolean(await botToken());
+    const groupId = configured ? await getSetting('telegram_group_id') : null;
+    const cover = (await query('SELECT id FROM listing_photos WHERE listing_id=$1 ORDER BY sort, id LIMIT 1', [l.id])).rows[0];
+    const pick = ['id', 'deal', 'type', 'is_new_build', 'title_ro', 'title_ru', 'title_en', 'description_ro', 'description_ru', 'description_en',
+      'district', 'address', 'rooms', 'area', 'floor', 'floors_total', 'price', 'currency', 'status'];
+    res.json({
+      listing: { ...Object.fromEntries(pick.map((k) => [k, l[k]])), cover_id: cover?.id || null },
+      agent: { full_name: req.user.full_name, phone_code: req.user.phone_code, phone: req.user.phone },
+      configured,
+      bot: configured ? (await getSetting('telegram_bot_username')) || '' : '',
+      group: groupId ? { title: (await getSetting('telegram_group_title')) || groupId } : null,
+      me: { linked: Boolean(req.user.telegram_chat_id), username: req.user.telegram_username || '' },
+      socials: publicSocials(req.user.socials),
+      app_url: config.appUrl,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Картинка для Telegram: присланная карточка или обложка объявления → JPEG до 1280 px. */
+async function promoImage(file, listingId) {
+  let src = null;
+  if (file?.buffer && sniff(file.buffer)) src = file.buffer;
+  if (!src) {
+    const { rows } = await query('SELECT data FROM listing_photos WHERE listing_id=$1 ORDER BY sort, id LIMIT 1', [listingId]);
+    src = rows[0]?.data || null;
+  }
+  if (!src) return null;
+  try {
+    return await sharp(src, { limitInputPixels: 50e6 }).rotate()
+      .resize({ width: 1280, height: 1600, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' }).jpeg({ quality: 88, mozjpeg: true }).toBuffer();
+  } catch {
+    return null;
+  }
+}
+
+const jsonList = (v, allowed) => {
+  try {
+    const a = typeof v === 'string' ? JSON.parse(v) : v;
+    return Array.isArray(a) ? [...new Set(a.filter((x) => allowed.includes(x)))] : [];
+  } catch {
+    return [];
+  }
+};
+
+router.post('/listings/:id/promote', (req, res, next) => {
+  promoUpload.single('image')(req, res, async (uploadErr) => {
+    try {
+      if (uploadErr) return sendError(req, res, uploadErr.code === 'LIMIT_FILE_SIZE' ? 413 : 400, uploadErr.code === 'LIMIT_FILE_SIZE' ? 'photo_size' : 'invalid');
+      const l = await owned(req, res, 'listings', req.params.id, 'listing');
+      if (!l) return;
+      if (l.status !== 'published') return sendError(req, res, 409, 'not_published');
+      const targets = jsonList(req.body?.targets, ['group', 'me']);
+      const manual = jsonList(req.body?.manual, PROMO_NETWORKS);
+      if (!targets.length && !manual.length) return sendError(req, res, 422, 'invalid', { targets: 'required' });
+      const lang = promoLang(req.body?.lang);
+      const url = `${config.appUrl}/listing.html?id=${l.id}&lang=${lang}`;
+
+      const results = [];
+      if (targets.length) {
+        const token = await botToken();
+        const posts = buildPosts(l, req.user, { lang, url });
+        const image = await promoImage(req.file, l.id);
+        const groupId = await getSetting('telegram_group_id');
+        const chats = {
+          group: groupId ? { id: groupId, title: (await getSetting('telegram_group_title')) || groupId } : null,
+          me: req.user.telegram_chat_id ? { id: req.user.telegram_chat_id, title: req.user.telegram_username ? `@${req.user.telegram_username}` : 'Telegram' } : null,
+        };
+        for (const target of targets) {
+          const chat = chats[target];
+          if (!token || !chat) { results.push({ target, ok: false, error: 'tg_not_configured' }); continue; }
+          try {
+            await sendPost(token, chat.id, { image, caption: posts.telegram, url, buttonText: posts.button });
+            results.push({ target, ok: true, title: chat.title });
+            await audit(null, req, { action: 'PROMOTE', entity: 'listing', entityId: l.id, field: `telegram_${target}`, newValue: chat.title });
+          } catch (err) {
+            if (!(err instanceof TelegramError)) throw err;
+            results.push({ target, ok: false, error: err.code });
+            await audit(null, req, { action: 'PROMOTE_FAILED', entity: 'listing', entityId: l.id, field: `telegram_${target}`, newValue: `${chat.title}: ${err.message}`.slice(0, 300) });
+          }
+        }
+      }
+      if (manual.length) {
+        await audit(null, req, { action: 'PROMOTE_SHARE', entity: 'listing', entityId: l.id, field: 'networks', newValue: manual.join(', ') });
+      }
+      const messages = Object.fromEntries(results.filter((r) => r.error).map((r) => [r.error, sendErrorText(req, r.error)]));
+      res.json({ results, messages, url });
+    } catch (err) {
+      next(err);
+    }
+  });
 });

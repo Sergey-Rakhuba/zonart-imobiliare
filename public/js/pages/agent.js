@@ -2,6 +2,7 @@ import {
   boot, api, t, loc, esc, $, $$, tabs, modal, toast, busy, showErrors, clearErrors, setFieldError, money, fmtDate, locale,
   confirmDialog, onLangChange, ICONS,
 } from '../core.js';
+import { openPromote } from '../promo-ui.js';
 
 const LEAD_KINDS = ['presentation', 'consultation', 'buy'];
 const EVENT_KINDS = ['presentation', 'consultation', 'buy', 'showing', 'meeting', 'other'];
@@ -273,11 +274,22 @@ async function renderListings() {
         <div class="m"><span class="status-dot${l.status === 'published' ? ' is-on' : ''}">${esc(t(l.status === 'published' ? 'ag.published' : 'ag.hidden'))}</span>
         ${l.new_leads ? ` · <strong style="color:var(--accent)">${l.new_leads} ${esc(t('ag.new_leads'))}</strong>` : ''}</div></div>
       <div class="side-actions">
-        ${l.status === 'published' ? `<a class="btn btn--quiet btn--sm" href="/listing.html?id=${l.id}" target="_blank" rel="noopener">${esc(t('ag.open'))}</a>` : ''}
+        ${l.status === 'published' ? `<button class="btn btn--sm btn-promote" type="button" data-promote="${l.id}">${ICONS.megaphone}${esc(t('pr.button'))}</button>
+        <a class="btn btn--quiet btn--sm" href="/listing.html?id=${l.id}" target="_blank" rel="noopener">${esc(t('ag.open'))}</a>` : ''}
         <button class="btn btn--ghost btn--sm" type="button" data-edit="${l.id}">${esc(t('ag.edit_listing'))}</button></div>
     </div>`).join('')}</div>` : `<div class="empty">${esc(t('adm.empty'))}</div>`}`;
   $('#new-listing').addEventListener('click', () => editListing(null));
   p.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => editListing(b.dataset.edit)));
+  p.querySelectorAll('[data-promote]').forEach((b) => b.addEventListener('click', async () => {
+    busy(b, true);
+    try {
+      await openPromote(b.dataset.promote);
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      busy(b, false);
+    }
+  }));
 }
 
 // ======================= Автоперевод названия и описания =======================

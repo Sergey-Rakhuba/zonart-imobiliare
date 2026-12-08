@@ -825,3 +825,94 @@ html.is-leaving .site-main { opacity: 0; transform: translateY(-6px); transition
   .ev-side .actor-list { max-height: 260px; }
 }
 #ev-main { scroll-margin-top: calc(var(--header-h) + 12px); }
+
+/* ======================= Реклама объявления ======================= */
+.btn-promote svg { width: 17px; height: 17px; }
+.modal--promo { width: min(1000px, 100%); }
+.modal--promo h2 { font-size: 1.55rem; line-height: 1.2; }
+.promo { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 14px; }
+.promo-visual { position: sticky; top: 0; display: grid; gap: 12px; }
+.promo-card { width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--graphite-900); box-shadow: var(--shadow); }
+.promo-lang { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: .85rem; color: var(--text-3); }
+.promo-lang span { margin-right: 4px; }
+.promo-lang .chip { padding: 5px 12px; font-size: .8rem; }
+.promo-dl { justify-self: start; padding-left: 0; }
+
+.promo-targets h3 { font-family: var(--font-body); font-size: .82rem; font-weight: 700; letter-spacing: .04em; color: var(--text-3); margin: 0 0 8px; }
+.promo-targets h3:not(:first-child) { margin-top: 20px; }
+.promo-item {
+  --net: var(--accent);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  border: 1px solid var(--line); border-radius: var(--radius-m); margin-bottom: 8px; background: var(--bg-elev);
+  transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+.promo-item:has(input:checked) { border-color: color-mix(in srgb, var(--accent) 65%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--bg-elev)); }
+.promo-item.is-off { opacity: .62; }
+.promo-row { display: flex; align-items: center; gap: 12px; padding: 11px 12px; cursor: pointer; min-width: 0; }
+.promo-item.is-off .promo-row { cursor: default; }
+.promo-row input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.promo-ico { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--net); background: color-mix(in srgb, var(--net) 14%, transparent); }
+.promo-ico svg { width: 18px; height: 18px; }
+.promo-name { display: grid; min-width: 0; line-height: 1.3; }
+.promo-name small { color: var(--text-3); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.promo-peek { margin-right: 10px; padding: 6px 10px; border: 0; border-radius: var(--radius-s); background: transparent; color: var(--text-2); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; }
+.promo-peek:hover, .promo-peek[aria-expanded='true'] { color: var(--accent); }
+.promo-item > .btn { margin-right: 8px; }
+.promo-text {
+  grid-column: 1 / -1; margin: 0 12px 12px; padding: 12px 14px; max-height: 260px; overflow: auto;
+  white-space: pre-wrap; font: inherit; font-size: .84rem; line-height: 1.5; color: var(--text-2);
+  background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-s);
+}
+.promo-empty { padding: 10px 2px; }
+.promo-actions { justify-content: space-between; margin-top: 18px; position: sticky; bottom: -24px; padding: 12px 0 4px; background: var(--surface); }
+
+.soc--telegram, .promo-ico.soc--telegram { --net: #2aabee; }
+.soc--facebook { --net: #4a8ff7; }
+.soc--instagram { --net: #e4407b; }
+.soc--tiktok { --net: var(--text); }
+.soc--whatsapp { --net: #25d366; }
+.soc--viber { --net: #8f7cf7; }
+
+.promo-result { margin-top: 12px; display: grid; gap: 14px; }
+.promo-status { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.promo-status li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 14px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--bg-elev); }
+.promo-status li > span:nth-child(2) { display: grid; }
+.promo-status small { color: var(--text-3); }
+.promo-status .is-err small { color: var(--danger); }
+.promo-mark { font-weight: 700; font-size: 1.1rem; }
+.promo-status .is-ok .promo-mark { color: var(--ok); }
+.promo-status .is-err .promo-mark { color: var(--danger); }
+.promo-result > p { margin: 4px 0 0; }
+.promo-share { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.promo-share-btn {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-m);
+  color: var(--text); text-decoration: none; font-weight: 600; font-size: .9rem; background: transparent;
+  transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+.promo-share-btn:hover, .promo-share-btn:focus-visible { border-color: var(--net); background: color-mix(in srgb, var(--net) 9%, transparent); }
+.promo-share-btn.is-done { border-color: color-mix(in srgb, var(--ok) 60%, var(--line)); }
+.promo-share-btn.is-done .promo-mark::after { content: '✓'; color: var(--ok); }
+
+@media (max-width: 760px) {
+  .promo { grid-template-columns: 1fr; gap: 18px; }
+  .promo-visual { position: static; grid-template-columns: 120px minmax(0, 1fr); align-items: start; }
+  .promo-card { grid-row: span 2; }
+  .promo-lang .chip { padding: 6px 12px; }
+}
+
+/* Telegram: настройки админа и профиль агента */
+.tg-panel { display: grid; gap: 14px; max-width: 760px; }
+.tg-panel .panel { margin: 0; }
+.tg-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tg-status strong { color: var(--ok); }
+.tg-inline { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.tg-inline .field { flex: 1 1 280px; margin: 0; }
+.tg-chats { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tg-chats li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--bg-elev); }
+.tg-chats li.is-chosen { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--bg-elev)); }
+.tg-chats li.is-gone { opacity: .55; }
+.tg-chats small { color: var(--text-3); display: block; }
+.tg-badge { font-size: .78rem; font-weight: 700; color: var(--accent); }
+.tg-warn { padding: 10px 14px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); border-radius: var(--radius-s); font-size: .88rem; }
+.tg-inline .btn svg { width: 18px; height: 18px; }

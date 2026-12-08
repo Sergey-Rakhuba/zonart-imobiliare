@@ -19,6 +19,7 @@ export function publicUser(u) {
     phone_code: u.phone_code, phone: u.phone, social: u.social || '', lang: u.lang,
     socials: publicSocials(u.socials),
     has_password: u.has_password, has_google: u.has_google,
+    telegram: u.telegram_chat_id ? { linked: true, username: u.telegram_username || '' } : { linked: false },
   };
 }
 

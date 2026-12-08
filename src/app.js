@@ -15,6 +15,7 @@ import { router as accountRouter } from './routes/account.js';
 import { router as agentRouter } from './routes/agent.js';
 import { router as adminRouter } from './routes/admin.js';
 import { router as logsRouter } from './routes/logs.js';
+import { listingMeta } from './lib/og.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const nm = (p) => path.join(root, 'node_modules', p);
@@ -98,6 +99,8 @@ export function createApp() {
     res.set('Cache-Control', 'no-store');
     next();
   });
+  // Превью ссылки на объявление в Telegram / Facebook / WhatsApp / Viber (og:title, og:image)
+  app.get(['/listing.html', '/listing'], listingMeta(path.join(root, 'public', 'listing.html')));
   app.use('/vendor/leaflet', express.static(nm('leaflet/dist'), { maxAge: '7d' }));
   app.use('/vendor/fonts/manrope', express.static(nm('@fontsource/manrope'), { maxAge: '30d' }));
   app.use('/vendor/fonts/cormorant', express.static(nm('@fontsource/cormorant-garamond'), { maxAge: '30d' }));

@@ -67,6 +67,28 @@ const M = {
     en: 'Change your own password in your account',
   },
   last_admin: { ro: 'Nu puteți elimina ultimul administrator', ru: 'Нельзя убрать последнего администратора', en: 'You cannot remove the last administrator' },
+  tg_not_configured: {
+    ro: 'Botul Telegram nu este configurat. Administratorul îl conectează în Administrare → Telegram',
+    ru: 'Telegram-бот не настроен. Администратор подключает его в Админке → Telegram',
+    en: 'The Telegram bot is not set up. An administrator connects it in Admin → Telegram',
+  },
+  tg_bad_token: { ro: 'Telegram nu a acceptat tokenul botului', ru: 'Telegram не принял токен бота', en: 'Telegram rejected the bot token' },
+  tg_webhook: {
+    ro: 'Botul are un webhook activ. Dezactivați-l sau folosiți alt bot',
+    ru: 'У бота включён webhook. Отключите его или используйте другого бота',
+    en: 'The bot has an active webhook. Turn it off or use another bot',
+  },
+  tg_blocked: {
+    ro: 'Botul nu are acces la acest chat: a fost scos din grup sau blocat',
+    ru: 'У бота нет доступа к чату: его удалили из группы или заблокировали',
+    en: 'The bot cannot reach this chat: it was removed from the group or blocked',
+  },
+  tg_failed: { ro: 'Telegram nu a răspuns. Încercați din nou', ru: 'Telegram не ответил. Попробуйте ещё раз', en: 'Telegram did not respond. Try again' },
+  not_published: {
+    ro: 'Publicați anunțul înainte de a-l promova',
+    ru: 'Опубликуйте объявление, прежде чем рекламировать',
+    en: 'Publish the listing before promoting it',
+  },
   server: { ro: 'Eroare de server', ru: 'Ошибка сервера', en: 'Server error' },
 };
 

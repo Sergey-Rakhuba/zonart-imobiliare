@@ -357,6 +357,58 @@ test('агент добавляет соцсети в профиле → ико�
   if (isMobile) await noHorizontalScroll(page);
 });
 
+test('админ подключает Telegram-бота → агент рекламирует объявление в общую группу и в 1 клик', async ({ page, context, isMobile }) => {
+  // Telegram в тестах — заглушка (tests/e2e/tg-stub.js); токен — её
+  await login(page, ADMIN);
+  await expect(page).toHaveURL(/admin\.html/);
+  await page.getByRole('tab', { name: 'Telegram' }).click();
+  const tg = page.locator('#p-telegram');
+  await expect(tg.locator('#tg-token-form')).toBeAttached();
+  if (await tg.locator('#tg-token').isVisible()) {
+    await tg.locator('#tg-token').fill('123456789:AAHfakeTokenForTestsOnly_abcdefghijklmn');
+    await tg.getByRole('button', { name: 'Подключить бота' }).click();
+  }
+  await expect(tg).toContainText('@zonart_promo_bot');
+  const row = tg.locator('.tg-chats li', { hasText: 'ZONART Агенти' });
+  if (!(await row.evaluate((li) => li.classList.contains('is-chosen')))) await row.getByRole('button', { name: 'Выбрать' }).click();
+  await expect(tg.locator('.tg-chats li.is-chosen')).toContainText('ZONART Агенти');
+  await expect(tg.locator('.tg-warn')).toContainText('локальном адресе');
+  if (isMobile) await noHorizontalScroll(page);
+
+  await context.clearCookies();
+  await login(page, AGENT);
+  await expect(page).toHaveURL(/agent\.html/);
+  await page.getByRole('tab', { name: 'Мои карточки' }).click();
+  await page.getByRole('button', { name: 'Рекламировать' }).first().click();
+  const dlg = page.getByRole('dialog');
+  await expect(dlg.getByRole('heading', { name: 'Реклама объявления' })).toBeVisible();
+  await expect(dlg.locator('canvas.promo-card')).toBeVisible();
+  const group = dlg.locator('.promo-item', { hasText: 'Общая группа Telegram' });
+  await expect(group).toContainText('ZONART Агенти');
+  await expect(group.locator('input')).toBeChecked();
+  await expect(dlg.locator('.promo-item', { hasText: 'Мой Telegram' }).locator('input')).toBeDisabled();
+  // Выбрать все / Снять все
+  await dlg.getByRole('button', { name: 'Снять все' }).click();
+  await expect(dlg.locator('[data-send]')).toBeDisabled();
+  await dlg.getByRole('button', { name: 'Выбрать все' }).click();
+  // Текст поста для Telegram: цена, контакт агента
+  await group.getByRole('button', { name: 'Текст поста' }).click();
+  await expect(group.locator('.promo-text')).toContainText('💰');
+  await expect(group.locator('.promo-text')).toContainText('Elena Rusu');
+  if (isMobile) await noHorizontalScroll(page);
+  await dlg.locator('[data-send]').click();
+  await expect(dlg.getByRole('heading', { name: 'Результат' })).toBeVisible();
+  await expect(dlg.locator('.promo-status .is-ok')).toContainText('Отправлено');
+  const sent = await (await page.request.get(`http://127.0.0.1:${Number(process.env.E2E_PORT || 8091) + 1}/__sent`)).json();
+  const last = sent.filter((x) => x.method === 'sendPhoto').at(-1);
+  expect(last.chat_id).toBe('-1001234');
+  expect(last.text).toContain('Elena Rusu');
+  const wa = dlg.locator('.promo-share-btn[data-net="whatsapp"]');
+  if (await wa.count()) await expect(wa).toHaveAttribute('href', /^https:\/\/wa\.me\/\?text=/);
+  await dlg.getByRole('button', { name: 'Готово' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('админ создаёт сотрудника и сбрасывает пароль → при входе сотрудник задаёт свой пароль', async ({ page, isMobile }) => {
   test.skip(isMobile, 'таблица пользователей проверяется на компьютере');
   const email = `reset${Date.now()}@example.com`;
