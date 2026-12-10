@@ -1,0 +1,33 @@
+#cloud-config
+# ZONART: первичная настройка сервера Hetzner (Ubuntu 24.04).
+# Вставляется в поле «Cloud config» при создании сервера. Ставит Docker, включает файрвол
+# (открыты только SSH, 80 и 443), защиту от подбора пароля SSH, автообновления безопасности и swap.
+package_update: true
+package_upgrade: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - ufw
+  - fail2ban
+  - unattended-upgrades
+  - curl
+ssh_pwauth: false
+timezone: Europe/Chisinau
+write_files:
+  - path: /etc/docker/daemon.json
+    content: |
+      { "log-driver": "json-file", "log-opts": { "max-size": "20m", "max-file": "5" } }
+runcmd:
+  - systemctl enable --now docker
+  - ufw default deny incoming
+  - ufw default allow outgoing
+  - ufw allow 22/tcp
+  - ufw allow 80/tcp
+  - ufw allow 443/tcp
+  - ufw allow 443/udp
+  - ufw --force enable
+  - systemctl enable --now fail2ban
+  - [sh, -c, 'if [ ! -f /swapfile ]; then fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo "/swapfile none swap sw 0 0" >> /etc/fstab; fi']
+  - [sh, -c, 'echo "vm.swappiness=10" > /etc/sysctl.d/99-zonart.conf && sysctl --system >/dev/null']
+  - mkdir -p /opt/zonart
+final_message: "ZONART: сервер готов к установке сайта"

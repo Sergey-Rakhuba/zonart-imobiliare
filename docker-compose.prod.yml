@@ -1,21 +1,53 @@
 # Боевой запуск на своём сервере (VPS) с автоматическим HTTPS через Caddy.
-#   1) cp .env.production.example .env  и заполнить значения (DOMAIN, пароли, SESSION_SECRET)
-#   2) docker compose -f docker-compose.prod.yml up -d --build
+#   Hetzner: всё делает deploy/hetzner/server.sh (см. HETZNER.md) — .env, запуск, резервные копии.
+#   Вручную: cp .env.production.example .env, заполнить DOMAIN, POSTGRES_PASSWORD, SESSION_SECRET, затем
+#            docker compose -f docker-compose.prod.yml up -d --build
 # Домен должен уже указывать на IP сервера (A-запись), порты 80 и 443 — открыты.
+# База хранится в ${DATA_DIR}/postgres (на Hetzner — отдельный том), по умолчанию ./data/postgres.
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: zonart
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env}
       POSTGRES_DB: zonart
+    # Память под кэш базы: server.sh считает от объёма RAM сервера (16 ГБ → 4 ГБ / 11 ГБ)
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-512MB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE:-1536MB}
+      - -c
+      - maintenance_work_mem=${PG_MAINTENANCE_MEM:-128MB}
+      - -c
+      - work_mem=16MB
+      - -c
+      - max_connections=100
+      - -c
+      - random_page_cost=1.5
+      - -c
+      - effective_io_concurrency=100
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - wal_compression=on
+    shm_size: 1g
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U zonart -d zonart"]
       interval: 5s
       timeout: 3s
-      retries: 20
+      retries: 30
+    logging: *logging
     restart: always
 
   app:
@@ -32,6 +64,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    logging: *logging
     restart: always
 
   caddy:
@@ -41,15 +74,16 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
       - app
+    logging: *logging
     restart: always
 
 volumes:
-  pgdata:
   caddy_data:
   caddy_config:
