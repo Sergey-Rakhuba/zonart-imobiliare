@@ -8,7 +8,7 @@
 
 Архив для выгрузки собирается командой `npm run release` → `release/zonart-imobiliare-<версия>.zip`. В нём только файлы сайта: без тестов, `node_modules`, `.env` и резервных копий. Зависимости хостинг ставит сам командой `npm ci --omit=dev`.
 
-Ниже варианты — выберите один. **Сейчас сайт работает по варианту 0 (Neon).**
+Ниже варианты — выберите один. **Сейчас сайт работает по варианту 0 (Neon); готовится переезд на свой сервер netcup — вариант B, пошагово в [SERVER.md](SERVER.md).**
 
 ---
 
@@ -71,35 +71,22 @@ npm install && npm run deploy:neon
 
 ## Вариант B. Свой сервер (VPS) с Docker — полный контроль, HTTPS автоматически
 
-Подойдёт любой VPS с Ubuntu 22.04/24.04 и 1–2 ГБ памяти.
+**Пошаговая инструкция для сервера netcup — [SERVER.md](SERVER.md)** (на украинском). Всё делается с Mac через
+`ZONART.command` → 11 «Сервер»: SSH-ключ, установка, перенос базы из Neon, обновление, резервные копии.
+На сервере работает `deploy/server/server.sh` (Ubuntu 24.04):
 
-1. У регистратора домена создайте **A-запись**: `zonart.md` → IP сервера (и `www` → тот же IP).
-2. Зайдите на сервер по SSH и установите Docker:
-   ```bash
-   curl -fsSL https://get.docker.com | sh
-   ```
-3. Загрузите архив на сервер (с вашего компьютера):
-   ```bash
-   scp zonart-imobiliare-1.1.0.zip root@IP_СЕРВЕРА:/opt/
-   ```
-   и распакуйте на сервере:
-   ```bash
-   cd /opt && apt-get install -y unzip && unzip zonart-imobiliare-1.1.0.zip && cd zonart-imobiliare-1.1.0
-   ```
-4. Создайте настройки и заполните `DOMAIN`, `SESSION_SECRET`, `POSTGRES_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`:
-   ```bash
-   cp .env.production.example .env && nano .env
-   ```
-5. Запустите:
-   ```bash
-   docker compose -f docker-compose.prod.yml up -d --build
-   ```
-   Caddy сам получит сертификат Let's Encrypt — через минуту сайт откроется по `https://ваш-домен`.
+| Команда | Что делает |
+|---|---|
+| `prepare` | Docker, фаервол ufw (22/80/443), fail2ban, автообновления безопасности, swap 4 ГБ, вход только по ключу |
+| `install <домен> <email>` | `.env` со случайными паролями, настройка памяти PostgreSQL под RAM, запуск, HTTPS, копия базы каждую ночь в 03:30 |
+| `update` | пересборка и перезапуск после загрузки нового кода |
+| `import-neon` | перенос базы из Neon (строка подключения — в stdin), со сверкой количества записей и проверкой журнала |
+| `backup` / `restore <файл>` | копия `pg_dump` в `/srv/zonart/backups` (хранятся 7 последних) / восстановление |
+| `status` / `logs` | состояние, размер базы, место на диске (предупреждение при заполнении > 80 %) / журнал |
 
-Полезные команды (в папке сайта):
-- логи: `docker compose -f docker-compose.prod.yml logs -f app`
-- резервная копия базы: `docker compose -f docker-compose.prod.yml exec db pg_dump -U zonart zonart > backup-$(date +%F).sql`
-- обновление: распакуйте новый архив поверх (кроме `.env`) и снова выполните команду из шага 5.
+Вручную на любом VPS: A-записи `@` и `www` → IP сервера, Docker, затем в папке сайта
+`cp .env.production.example .env`, заполнить `DOMAIN`, `SESSION_SECRET`, `POSTGRES_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` и
+`docker compose -f docker-compose.prod.yml up -d --build`. База будет в `./data/postgres` (или в `DATA_DIR` из `.env`).
 
 ---
 
@@ -133,4 +120,5 @@ npm install && npm run deploy:neon
 ## Резервные копии
 
 - Админка → **База данных → Скачать резервную копию** — вся база (с фото) одним файлом `.json.gz`.
-- Neon и Render хранят свои снимки базы; на VPS используйте `pg_dump` (см. вариант B) и храните копии вне сервера.
+- Neon и Render хранят свои снимки базы.
+- Свой сервер: копия каждую ночь в `/srv/zonart/backups`; раз в неделю скачивайте копию на Mac — `ZONART.command` → 11 → 7.

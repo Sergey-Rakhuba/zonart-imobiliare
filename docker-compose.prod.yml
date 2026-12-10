@@ -1,9 +1,9 @@
-# Боевой запуск на своём сервере (VPS) с автоматическим HTTPS через Caddy.
-#   Hetzner: всё делает deploy/hetzner/server.sh (см. HETZNER.md) — .env, запуск, резервные копии.
-#   Вручную: cp .env.production.example .env, заполнить DOMAIN, POSTGRES_PASSWORD, SESSION_SECRET, затем
-#            docker compose -f docker-compose.prod.yml up -d --build
-# Домен должен уже указывать на IP сервера (A-запись), порты 80 и 443 — открыты.
-# База хранится в ${DATA_DIR}/postgres (на Hetzner — отдельный том), по умолчанию ./data/postgres.
+# Бойовий запуск на власному сервері (VPS) з автоматичним HTTPS через Caddy.
+#   Усе робить deploy/server/server.sh (див. SERVER.md) — .env, запуск, резервні копії.
+#   Вручну: cp .env.production.example .env, заповнити DOMAIN, POSTGRES_PASSWORD, SESSION_SECRET, потім
+#           docker compose -f docker-compose.prod.yml up -d --build
+# Домен має вже вказувати на IP сервера (A-запис), порти 80 і 443 — відкриті.
+# База зберігається в ${DATA_DIR}/postgres (server.sh: /srv/zonart), за замовчуванням ./data/postgres.
 
 x-logging: &logging
   driver: json-file
@@ -16,7 +16,7 @@ services:
       POSTGRES_USER: zonart
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env}
       POSTGRES_DB: zonart
-    # Память под кэш базы: server.sh считает от объёма RAM сервера (16 ГБ → 4 ГБ / 11 ГБ)
+    # Пам'ять під кеш бази: server.sh рахує від обсягу RAM сервера (16 ГБ → 4 ГБ / 11 ГБ)
     command:
       - postgres
       - -c

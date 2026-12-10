@@ -3,7 +3,9 @@
 # Запускає Docker Desktop, піднімає сайт і базу, відкриває браузер; перезапуск, зупинка,
 # журнал сервера, адреса для телефона, оновлення з нового архіву, значок на робочому столі.
 #
-# Без меню (для значка або Терміналу): ZONART.command start | restart | stop | status | logs | open | phone | update | icon | admin
+# Пункт 11 «Сервер» — встановлення й оновлення сайту на власному сервері (netcup) через SSH, див. SERVER.md.
+#
+# Без меню (для значка або Терміналу): ZONART.command start | restart | stop | status | logs | open | phone | update | icon | admin | server
 # Сумісний з bash 3.2 (стандартний на macOS).
 
 set -u
@@ -268,6 +270,189 @@ do_icon() {
   fi
 }
 
+# ---------- власний сервер (netcup) ----------
+# Усе виконується з цього Mac через SSH; на сервері працює deploy/server/server.sh у папці /opt/zonart.
+SRV_DIR=/opt/zonart
+SRV_KH="$HOME/.ssh/zonart_known_hosts"
+srv_key() {
+  if [ ! -f "$HOME/.ssh/zonart_server" ] && [ -f "$HOME/.ssh/zonart_hetzner" ]; then echo "$HOME/.ssh/zonart_hetzner"
+  else echo "$HOME/.ssh/zonart_server"; fi
+}
+srv_ip() { env_get SERVER_IP; }
+srv_domain() { local d; d="$(env_get SERVER_DOMAIN)"; echo "${d:-zonart-imobiliare.com}"; }
+rsh() {
+  ssh -i "$(srv_key)" -o IdentitiesOnly=yes -o UserKnownHostsFile="$SRV_KH" -o StrictHostKeyChecking=accept-new \
+      -o ServerAliveInterval=30 -o ConnectTimeout=15 "root@$(srv_ip)" "$@"
+}
+yes_no() { local a; printf '%s [т/н] ' "$1"; read -r a || return 1; case "$a" in т|Т|y|Y|д|Д|так|yes) return 0 ;; *) return 1 ;; esac; }
+
+do_srv_key() {
+  local key; key="$(srv_key)"
+  if [ ! -f "$key" ]; then
+    mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+    ssh-keygen -q -t ed25519 -N "" -C "zonart-mac" -f "$HOME/.ssh/zonart_server" || { err "Не вдалося створити ключ."; return 1; }
+    key="$HOME/.ssh/zonart_server"
+    ok "Створено SSH-ключ цього Mac: $key"
+  fi
+  if on_mac && pbcopy < "$key.pub"; then
+    ok "Публічний ключ скопійовано в буфер обміну."
+  else
+    say "Публічний ключ:"; cat "$key.pub"
+  fi
+  say "  Під час встановлення Ubuntu 24.04 у netcup SCP (Media → Images) вставте його в поле «SSH Key» (Cmd+V)."
+  say "  ${D}Це не пароль — його можна показувати. Секретна частина лишається лише на цьому Mac.${N}"
+  say "  ${D}Якщо Ubuntu вже встановлено з паролем root — нічого страшного: при першому підключенні меню попросить пароль один раз.${N}"
+}
+
+srv_ask_ip() {
+  local cur ip; cur="$(srv_ip)"
+  printf 'IP-адреса сервера (з листа netcup або SCP)%s: ' "${cur:+ [$cur]}"
+  read -r ip || ip=""
+  ip="$(printf '%s' "$ip" | tr -d '[:space:]')"; [ -z "$ip" ] && ip="$cur"
+  printf '%s' "$ip" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' || { err "Це не схоже на IPv4-адресу (вигляд 1.2.3.4)."; return 1; }
+  [ -f .env ] || touch .env
+  env_set SERVER_IP "$ip"
+}
+
+# перевіряє, що на сервер можна зайти за ключем; якщо ні — додає ключ (пароль root вводиться один раз)
+srv_connect() {
+  [ -f "$(srv_key)" ] || do_srv_key || return 1
+  [ -n "$(srv_ip)" ] || srv_ask_ip || return 1
+  local out
+  out="$(rsh -n -o BatchMode=yes true 2>&1)" && return 0
+  case "$out" in
+    *"IDENTIFICATION HAS CHANGED"*|*"Host key verification failed"*)
+      warn "Сервер $(srv_ip) має інший «відбиток», ніж раніше. Так буває після перевстановлення Ubuntu."
+      yes_no "Ви перевстановлювали систему на сервері?" || { err "Підключення скасовано з міркувань безпеки."; return 1; }
+      ssh-keygen -R "$(srv_ip)" -f "$SRV_KH" >/dev/null 2>&1
+      out="$(rsh -n -o BatchMode=yes true 2>&1)" && return 0 ;;
+  esac
+  case "$out" in
+    *"Permission denied"*)
+      step "Додаю ключ цього Mac на сервер. Введіть пароль root від netcup (символи не відображаються):"
+      ssh-copy-id -i "$(srv_key).pub" -o UserKnownHostsFile="$SRV_KH" -o StrictHostKeyChecking=accept-new "root@$(srv_ip)" >/dev/null \
+        || { err "Не вдалося додати ключ (неправильний пароль?)."; return 1; }
+      rsh -n -o BatchMode=yes true 2>/dev/null && { ok "Ключ додано, далі — без пароля."; return 0; } ;;
+  esac
+  err "Не вдалося підключитися до $(srv_ip)."
+  printf '%s\n' "$out" | tail -n 3 | sed 's/^/  /'
+  say "  Перевірте IP і що сервер увімкнений (netcup SCP → сервер → Control). Змінити IP: пункт «Встановити сайт»."
+  return 1
+}
+
+# надсилає код із цієї папки на сервер; .env і дані на сервері не чіпаються
+srv_push() {
+  step "Надсилаю код версії ${VERSION:-?} на сервер…"
+  COPYFILE_DISABLE=1 tar -czf - --exclude=./.env --exclude=./.env.local --exclude=./data --exclude=./node_modules \
+      --exclude=./.git --exclude=./.neon --exclude=./dist --exclude=./release --exclude=./shots --exclude=./test-results --exclude='.DS_Store' . \
+    | rsh "set -e; mkdir -p $SRV_DIR; cd $SRV_DIR; find . -mindepth 1 -maxdepth 1 ! -name .env ! -name data -exec rm -rf {} +; \
+           tar -xzf - --no-same-owner --warning=no-unknown-keyword; chmod +x deploy/server/server.sh" \
+    || { err "Не вдалося надіслати код."; return 1; }
+  ok "Код на сервері"
+}
+srv_run() { rsh -t "cd $SRV_DIR && ./deploy/server/server.sh $*"; }
+# ключі входу через Google з .env цього Mac — на сервер (якщо задані)
+srv_sync_env() {
+  local id sec; id="$(env_get GOOGLE_CLIENT_ID)"; sec="$(env_get GOOGLE_CLIENT_SECRET)"
+  [ -n "$id" ] && [ -n "$sec" ] || return 0
+  printf 'GOOGLE_CLIENT_ID=%s\nGOOGLE_CLIENT_SECRET=%s\n' "$id" "$sec" \
+    | rsh "cd $SRV_DIR && touch .env && ./deploy/server/server.sh set-env" && ok "Вхід через Google: ключі передано на сервер"
+}
+
+do_srv_install() {
+  srv_ask_ip || return 1
+  local d dom email cur dns
+  d="$(srv_domain)"
+  printf 'Домен сайту [%s]: ' "$d"; read -r dom || dom=""
+  dom="$(printf '%s' "$dom" | tr -d '[:space:]')"; [ -z "$dom" ] && dom="$d"
+  env_set SERVER_DOMAIN "$dom"
+  cur="$(env_get ADMIN_EMAIL)"; case "$cur" in *@zonart.md|"") cur="" ;; esac
+  printf 'Email адміністратора сайту%s: ' "${cur:+ [$cur]}"; read -r email || email=""
+  email="$(printf '%s' "$email" | tr -d '[:space:]')"; [ -z "$email" ] && email="$cur"
+  case "$email" in *@*.*) ;; *) err "Потрібен email."; return 1 ;; esac
+  dns="$(dig +short A "$dom" 2>/dev/null | tail -n 1)"
+  if [ "$dns" != "$(srv_ip)" ]; then
+    warn "Домен $dom зараз вказує на «${dns:-нікуди}», а не на $(srv_ip)."
+    say "  Додайте в netcup CCP → Domains → $dom → DNS записи A: @ → $(srv_ip) і www → $(srv_ip)."
+    say "  Встановлювати можна вже зараз — HTTPS увімкнеться сам, щойно DNS оновиться."
+  fi
+  srv_connect || return 1
+  srv_push || return 1
+  srv_run prepare || { err "Підготовка сервера не вдалася — текст помилки вище."; return 1; }
+  srv_sync_env
+  srv_run install "$dom" "$email" || { err "Встановлення не вдалося — текст помилки вище."; return 1; }
+  say ""
+  say "${D}Далі: пункт «Перенести базу з Neon», щоб на сервері з'явилися всі об'єкти й користувачі.${N}"
+}
+
+do_srv_import() {
+  srv_connect || return 1
+  say "Рядок підключення: console.neon.tech → проєкт → Connect → гілка production → скопіювати рядок postgresql://…"
+  say "${D}Він містить пароль бази, тому під час вставки (Cmd+V) не відображається. Потім Enter.${N}"
+  printf 'Рядок підключення Neon: '
+  local url; read -rs url || url=""; echo
+  case "$url" in *postgres*://*) ;; *) err "Це не схоже на рядок postgresql://…"; return 1 ;; esac
+  yes_no "Замінити базу на сервері даними з Neon? (поточна база сервера спершу збережеться в копію)" || { say "Скасовано."; return 0; }
+  printf '%s\n' "$url" | rsh "cd $SRV_DIR && ./deploy/server/server.sh import-neon"
+}
+
+do_srv_update() {
+  srv_connect || return 1
+  yes_no "Оновити сайт на сервері до версії ${VERSION:-?} з цієї папки?" || { say "Скасовано."; return 0; }
+  srv_push || return 1
+  srv_sync_env
+  srv_run update
+}
+
+do_srv_backup() {
+  srv_connect || return 1
+  srv_run backup || return 1
+  local f dest; f="$(rsh -n "cd $SRV_DIR && ./deploy/server/server.sh latest-backup" | tr -d '\r')"
+  [ -n "$f" ] || { err "Копію на сервері не знайдено."; return 1; }
+  dest="$HOME/Documents/ZONART-копії"; mkdir -p "$dest"
+  step "Завантажую копію на цей Mac…"
+  scp -q -i "$(srv_key)" -o IdentitiesOnly=yes -o UserKnownHostsFile="$SRV_KH" "root@$(srv_ip):$f" "$dest/" \
+    || { err "Не вдалося завантажити копію."; return 1; }
+  ok "Збережено: $dest/$(basename "$f")"
+  say "  ${D}Зберігайте кілька останніх копій; старі можна видаляти. Файл містить усю базу — нікому не пересилайте.${N}"
+  on_mac && open "$dest"
+}
+
+srv_menu() {
+  while true; do
+    clear 2>/dev/null
+    say "${B}ZONART — сервер${N}   ${D}$(srv_domain)${N}  ${D}$(srv_ip)${N}"
+    say ""
+    say "  1) SSH-ключ цього Mac (скопіювати для netcup)"
+    say "  2) Встановити сайт на сервер (перший раз або змінити IP/домен)"
+    say "  3) Перенести базу з Neon на сервер"
+    say "  4) Оновити сайт на сервері до версії ${VERSION:-?} з цієї папки"
+    say "  5) Стан сервера"
+    say "  6) Журнал сайту на сервері"
+    say "  7) Резервна копія зараз і завантажити на цей Mac"
+    say "  8) Відкрити https://$(srv_domain)"
+    say "  9) Консоль сервера (для підтримки; вихід — exit)"
+    say "  0) Назад"
+    printf '\nВаш вибір: '
+    read -r c || return 0
+    case "$c" in
+      1) do_srv_key ;;
+      2) do_srv_install ;;
+      3) do_srv_import ;;
+      4) do_srv_update ;;
+      5) srv_connect && srv_run status ;;
+      6) srv_connect && srv_run logs 150 ;;
+      7) do_srv_backup ;;
+      8) open_url "https://$(srv_domain)" ;;
+      9) srv_connect && rsh ;;
+      0|q|Q) return 0 ;;
+      *) warn "Немає такого пункту." ;;
+    esac
+    printf '\nНатисніть Enter, щоб повернутися в меню сервера… '
+    read -r _ || return 0
+  done
+}
+
 menu() {
   while true; do
     clear 2>/dev/null
@@ -284,6 +469,7 @@ menu() {
     say "  8) Створити значок ZONART на робочому столі"
     say "  9) Стан і версія"
     say " 10) Скинути пароль адміністратора"
+    say " 11) Сервер в Інтернеті (встановити, оновити, копії бази)"
     say "  0) Вийти"
     printf '\nВаш вибір: '
     read -r c || exit 0
@@ -298,6 +484,7 @@ menu() {
       8) do_icon ;;
       9) do_status ;;
       10) do_admin ;;
+      11) srv_menu; continue ;;
       0|q|Q) exit 0 ;;
       *) warn "Немає такого пункту." ;;
     esac
@@ -320,6 +507,7 @@ case "${1:-menu}" in
   update) do_update ;;
   icon) do_icon ;;
   admin) do_admin ;;
+  server) srv_menu ;;
   menu) menu ;;
-  *) say "Використання: $0 [start|restart|stop|status|logs|open|phone|update|icon|admin]"; exit 2 ;;
+  *) say "Використання: $0 [start|restart|stop|status|logs|open|phone|update|icon|admin|server]"; exit 2 ;;
 esac
