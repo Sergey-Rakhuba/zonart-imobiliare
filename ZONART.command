@@ -270,7 +270,7 @@ do_icon() {
   fi
 }
 
-# ---------- власний сервер (netcup) ----------
+# ---------- власний сервер (OVH, netcup, Hetzner — будь-який VPS з Ubuntu 24.04) ----------
 # Усе виконується з цього Mac через SSH; на сервері працює deploy/server/server.sh у папці /opt/zonart.
 SRV_DIR=/opt/zonart
 SRV_KH="$HOME/.ssh/zonart_known_hosts"
@@ -299,14 +299,15 @@ do_srv_key() {
   else
     say "Публічний ключ:"; cat "$key.pub"
   fi
-  say "  Під час встановлення Ubuntu 24.04 у netcup SCP (Media → Images) вставте його в поле «SSH Key» (Cmd+V)."
+  say "  Під час замовлення або встановлення Ubuntu 24.04 вставте його в поле «SSH key» (Cmd+V):"
+  say "  OVH — у формі замовлення VPS; netcup — SCP → Media → Images; Hetzner — Add SSH key."
   say "  ${D}Це не пароль — його можна показувати. Секретна частина лишається лише на цьому Mac.${N}"
-  say "  ${D}Якщо Ubuntu вже встановлено з паролем root — нічого страшного: при першому підключенні меню попросить пароль один раз.${N}"
+  say "  ${D}Якщо сервер видано лише з паролем — нічого страшного: при першому підключенні меню попросить його один раз.${N}"
 }
 
 srv_ask_ip() {
   local cur ip; cur="$(srv_ip)"
-  printf 'IP-адреса сервера (з листа netcup або SCP)%s: ' "${cur:+ [$cur]}"
+  printf 'IP-адреса сервера (з листа хостера)%s: ' "${cur:+ [$cur]}"
   read -r ip || ip=""
   ip="$(printf '%s' "$ip" | tr -d '[:space:]')"; [ -z "$ip" ] && ip="$cur"
   printf '%s' "$ip" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' || { err "Це не схоже на IPv4-адресу (вигляд 1.2.3.4)."; return 1; }
@@ -314,11 +315,29 @@ srv_ask_ip() {
   env_set SERVER_IP "$ip"
 }
 
-# перевіряє, що на сервер можна зайти за ключем; якщо ні — додає ключ (пароль root вводиться один раз)
+ssh_as() { # $1 — користувач; далі — аргументи ssh
+  local u="$1"; shift
+  ssh -i "$(srv_key)" -o IdentitiesOnly=yes -o UserKnownHostsFile="$SRV_KH" -o StrictHostKeyChecking=accept-new \
+      -o ConnectTimeout=15 "$u@$(srv_ip)" "$@"
+}
+
+# OVH і хмарні образи: вхід під ubuntu, а root по SSH вимкнено. Через sudo дозволяємо root лише за цим ключем.
+srv_enable_root() {
+  local u="$1" pub body
+  pub="$(cat "$(srv_key).pub")"; body="$(printf '%s' "$pub" | awk '{print $2}')"
+  step "Дозволяю вхід root за ключем цього Mac (через $u)…"
+  ssh_as "$u" -t "sudo sh -c 'mkdir -p /root/.ssh && chmod 700 /root/.ssh && f=/root/.ssh/authorized_keys && touch \$f && grep -vF \"$body\" \$f > \$f.new; echo \"$pub\" >> \$f.new && mv \$f.new \$f && chmod 600 \$f && printf \"PermitRootLogin prohibit-password\\n\" > /etc/ssh/sshd_config.d/09-zonart-root.conf && (systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true)'"
+  # результат перевіряємо входом root: з'єднання могло закритися під час перезавантаження SSH
+  sleep 1
+  rsh -n -o BatchMode=yes true 2>/dev/null && { ok "Готово, далі — вхід root за ключем, без пароля."; return 0; }
+  err "Не вдалося дозволити вхід root (sudo відмовив?)."; return 1
+}
+
+# перевіряє, що на сервер можна зайти за ключем; якщо ні — додає ключ (пароль з листа хостера вводиться один раз)
 srv_connect() {
   [ -f "$(srv_key)" ] || do_srv_key || return 1
   [ -n "$(srv_ip)" ] || srv_ask_ip || return 1
-  local out
+  local out login
   out="$(rsh -n -o BatchMode=yes true 2>&1)" && return 0
   case "$out" in
     *"IDENTIFICATION HAS CHANGED"*|*"Host key verification failed"*)
@@ -328,15 +347,35 @@ srv_connect() {
       out="$(rsh -n -o BatchMode=yes true 2>&1)" && return 0 ;;
   esac
   case "$out" in
+    *"Please login as"*) # ключ доданий при замовленні, але root закритий (OVH): «Please login as the user "ubuntu"»
+      login="$(printf '%s' "$out" | sed -n 's/.*login as the user "\([a-z_][a-z0-9_-]*\)".*/\1/p' | head -n 1)"
+      srv_enable_root "${login:-ubuntu}"; return $? ;;
     *"Permission denied"*)
-      step "Додаю ключ цього Mac на сервер. Введіть пароль root від netcup (символи не відображаються):"
-      ssh-copy-id -i "$(srv_key).pub" -o UserKnownHostsFile="$SRV_KH" -o StrictHostKeyChecking=accept-new "root@$(srv_ip)" >/dev/null \
-        || { err "Не вдалося додати ключ (неправильний пароль?)."; return 1; }
-      rsh -n -o BatchMode=yes true 2>/dev/null && { ok "Ключ додано, далі — без пароля."; return 0; } ;;
+      # спершу — чи не пускає вже ubuntu за ключем (OVH з ключем у замовленні)
+      if ssh_as ubuntu -n -o BatchMode=yes true >/dev/null 2>&1; then srv_enable_root ubuntu; return $?; fi
+      login="$(env_get SERVER_LOGIN)"
+      printf 'Логін з листа хостера: root (netcup, Hetzner) або ubuntu (OVH) [%s]: ' "${login:-root}"
+      read -r out || out=""; out="$(printf '%s' "$out" | tr -d '[:space:]')"
+      login="${out:-${login:-root}}"; env_set SERVER_LOGIN "$login"
+      step "Додаю ключ цього Mac на сервер. Введіть пароль $login з листа хостера (символи не відображаються):"
+      if ! ssh-copy-id -i "$(srv_key).pub" -o UserKnownHostsFile="$SRV_KH" -o StrictHostKeyChecking=accept-new "$login@$(srv_ip)" >/dev/null; then
+        [ "$login" = root ] && { err "Не вдалося додати ключ (неправильний пароль?)."; return 1; }
+        warn "Можливо, хостер вимагає спершу змінити тимчасовий пароль."
+        say "  Зараз відкриється вхід: введіть пароль з листа, потім двічі новий пароль (запишіть його). З'єднання закриється саме."
+        ssh -o PubkeyAuthentication=no -o UserKnownHostsFile="$SRV_KH" -o StrictHostKeyChecking=accept-new "$login@$(srv_ip)" true
+        step "Ще раз додаю ключ. Введіть НОВИЙ пароль $login:"
+        ssh-copy-id -i "$(srv_key).pub" -o UserKnownHostsFile="$SRV_KH" -o StrictHostKeyChecking=accept-new "$login@$(srv_ip)" >/dev/null \
+          || { err "Не вдалося додати ключ."; return 1; }
+      fi
+      if [ "$login" = root ]; then
+        rsh -n -o BatchMode=yes true 2>/dev/null && { ok "Ключ додано, далі — без пароля."; return 0; }
+      else
+        srv_enable_root "$login"; return $?
+      fi ;;
   esac
   err "Не вдалося підключитися до $(srv_ip)."
   printf '%s\n' "$out" | tail -n 3 | sed 's/^/  /'
-  say "  Перевірте IP і що сервер увімкнений (netcup SCP → сервер → Control). Змінити IP: пункт «Встановити сайт»."
+  say "  Перевірте IP і що сервер увімкнений у панелі хостера. Змінити IP: пункт «Встановити сайт»."
   return 1
 }
 
