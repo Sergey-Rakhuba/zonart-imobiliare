@@ -391,7 +391,7 @@ p { margin: 0 0 1em; }
 .hero-arc .arc-line { fill: none; stroke: url(#arcGold); stroke-width: 2.2; vector-effect: non-scaling-stroke; }
 .hero-ui { position: absolute; z-index: 4; right: clamp(16px, 4vw, 56px); bottom: clamp(70px, 12vh, 110px); display: flex; align-items: center; gap: 16px; }
 .hero-arrow {
-  width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
   border: 1px solid rgba(255, 255, 255, .35); background: rgba(14, 15, 18, .35); color: #fff;
   backdrop-filter: blur(6px); transition: border-color var(--t-fast), background-color var(--t-fast), transform var(--t-fast);
 }
@@ -729,6 +729,10 @@ html.is-leaving .site-main { opacity: 0; transform: translateY(-6px); transition
   .slide-copy { left: 18px; right: 18px; max-width: none; bottom: 150px; }
   .hero-ui { left: 18px; right: 18px; bottom: 82px; justify-content: space-between; }
   .hero-arrow { width: 42px; height: 42px; }
+  .hero-ui { gap: 10px; justify-content: flex-start; }
+  #hero-prev { margin-left: auto; }
+  .hero-dots { gap: 2px; min-width: 0; }
+  .hero-dot { width: 22px; }
   .quick-search { grid-template-columns: minmax(0, 1fr); }
   .row-item { grid-template-columns: 72px minmax(0, 1fr); }
   .row-item img, .row-item .ph { width: 72px; }
@@ -916,3 +920,6 @@ html.is-leaving .site-main { opacity: 0; transform: translateY(-6px); transition
 .tg-badge { font-size: .78rem; font-weight: 700; color: var(--accent); }
 .tg-warn { padding: 10px 14px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); border-radius: var(--radius-s); font-size: .88rem; }
 .tg-inline .btn svg { width: 18px; height: 18px; }
+
+/* Узкие телефоны (360 px): счётчик слайдов прячем, чтобы стрелки не сжимались */
+@media (max-width: 380px) { .hero-count { display: none; } }
