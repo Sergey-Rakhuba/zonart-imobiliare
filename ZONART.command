@@ -443,6 +443,28 @@ do_srv_update() {
   srv_run update
 }
 
+# відновлює базу на сервері з файлу .dump на цьому Mac (копія з Neon від Claude або завантажена пунктом 7)
+do_srv_restore_file() {
+  local def f name
+  def="$(ls -t "$HOME"/Downloads/zonart-*.dump "$HOME/Documents/ZONART-копії"/zonart-*.dump 2>/dev/null | head -n 1)"
+  say "Файл копії бази (.dump). Можна перетягнути файл у це вікно."
+  printf 'Файл%s: ' "${def:+ [$(basename "$def")]}"
+  read -r f || f=""
+  f="$(printf '%s' "$f" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//; s/^'//; s/'\$//; s/^\"//; s/\"\$//; s/\\\\ / /g")"
+  [ -z "$f" ] && f="$def"
+  [ -f "$f" ] || { err "Файл не знайдено: ${f:-—}"; return 1; }
+  case "$f" in *.dump) ;; *) err "Потрібен файл .dump"; return 1 ;; esac
+  name="$(basename "$f")"
+  srv_connect || return 1
+  yes_no "Замінити базу на сервері даними з $name? (поточна база сервера спершу збережеться в копію)" || { say "Скасовано."; return 0; }
+  step "Надсилаю $name на сервер…"
+  scp -q -i "$(srv_key)" -o IdentitiesOnly=yes -o UserKnownHostsFile="$SRV_KH" "$f" "root@$(srv_ip):/root/zonart-upload.dump" \
+    || { err "Не вдалося надіслати файл."; return 1; }
+  srv_run backup || warn "Копію поточної бази зробити не вдалося — продовжую"
+  srv_run restore /root/zonart-upload.dump
+  rsh -n "rm -f /root/zonart-upload.dump"
+}
+
 do_srv_backup() {
   srv_connect || return 1
   srv_run backup || return 1
@@ -471,6 +493,7 @@ srv_menu() {
     say "  7) Резервна копія зараз і завантажити на цей Mac"
     say "  8) Відкрити https://$(srv_domain)"
     say "  9) Консоль сервера (для підтримки; вихід — exit)"
+    say " 10) Відновити базу на сервері з файлу .dump на цьому Mac"
     say "  0) Назад"
     printf '\nВаш вибір: '
     read -r c || return 0
@@ -484,6 +507,7 @@ srv_menu() {
       7) do_srv_backup ;;
       8) open_url "https://$(srv_domain)" ;;
       9) srv_connect && rsh ;;
+      10) do_srv_restore_file ;;
       0|q|Q) return 0 ;;
       *) warn "Немає такого пункту." ;;
     esac
