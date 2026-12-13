@@ -13,6 +13,17 @@
   }
   doc.setAttribute('data-theme', theme);
 
+  // ---- Переходы между страницами (View Transitions) ----
+  // Если посетитель кликнул дальше раньше, чем закончилась анимация, браузер прерывает её
+  // и пишет в консоль необработанную ошибку AbortError. Это нормально — гасим её.
+  var quiet = function (e) {
+    var vt = e.viewTransition;
+    if (!vt) return;
+    [vt.ready, vt.finished, vt.updateCallbackDone].forEach(function (p) { if (p && p.catch) p.catch(function () {}); });
+  };
+  window.addEventListener('pagereveal', quiet);
+  window.addEventListener('pageswap', quiet);
+
   // ---- Язык: сохранённый выбор, иначе язык браузера ----
   var lang = store.get('zonart.lang');
   // Ссылка из рекламного поста несёт язык поста (?lang=ru), если посетитель язык ещё не выбирал

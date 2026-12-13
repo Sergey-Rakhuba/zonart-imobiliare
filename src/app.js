@@ -15,7 +15,7 @@ import { router as accountRouter } from './routes/account.js';
 import { router as agentRouter } from './routes/agent.js';
 import { router as adminRouter } from './routes/admin.js';
 import { router as logsRouter } from './routes/logs.js';
-import { listingMeta } from './lib/og.js';
+import { listingMeta, pageMeta, robots, sitemap } from './lib/og.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const nm = (p) => path.join(root, 'node_modules', p);
@@ -88,8 +88,11 @@ export function createApp() {
 
   // ---- Страницы ----
   app.use(csrf); // выставляет cookie с CSRF-токеном и для HTML-страниц
+  app.get('/robots.txt', robots);
+  app.get('/sitemap.xml', sitemap);
   app.use(async (req, res, next) => {
-    const roles = PROTECTED_PAGES[req.path];
+    // /admin и /admin.html — одна и та же страница (static отдаёт её и без расширения)
+    const roles = PROTECTED_PAGES[req.path] || PROTECTED_PAGES[`${req.path.replace(/\/+$/, '')}.html`];
     if (!roles) return next();
     if (!req.user) return res.redirect(302, `/login.html?next=${encodeURIComponent(req.originalUrl)}`);
     if (!roles.includes(req.user.role)) {
@@ -101,6 +104,7 @@ export function createApp() {
   });
   // Превью ссылки на объявление в Telegram / Facebook / WhatsApp / Viber (og:title, og:image)
   app.get(['/listing.html', '/listing'], listingMeta(path.join(root, 'public', 'listing.html')));
+  app.use(pageMeta(path.join(root, 'public')));
   app.use('/vendor/leaflet', express.static(nm('leaflet/dist'), { maxAge: '7d' }));
   app.use('/vendor/fonts/manrope', express.static(nm('@fontsource/manrope'), { maxAge: '30d' }));
   app.use('/vendor/fonts/cormorant', express.static(nm('@fontsource/cormorant-garamond'), { maxAge: '30d' }));

@@ -56,6 +56,8 @@ export function setLang(lang) {
   document.cookie = `lang=${lang}; path=/; max-age=31536000; samesite=lax`;
   renderChrome();
   applyI18n();
+  document.querySelector('meta[name="description"]')?.setAttribute('content', t('meta.desc'));
+  if (document.body.dataset.page === 'home') document.title = `ZONART IMOBILIARE — ${t('brand.tagline')}`;
   langListeners.forEach((fn) => fn(lang));
   if (state.user) api('PATCH', '/api/account/profile', { lang }).catch(() => {});
 }

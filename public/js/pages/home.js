@@ -103,10 +103,15 @@ $('#quick-search').addEventListener('submit', (e) => {
   setTimeout(() => [...e.target.elements].forEach((el) => { el.disabled = false; }), 0);
 });
 
+// Пока нет данных — фон первого слайда (если сервер не подставил фото), чтобы шапка не была пустой
+if (!$('#hero-track').children.length) $('#hero-track').innerHTML = `<article class="slide is-active">${sceneSvg('arc')}</article>`;
+// Данные запрашиваются сразу, параллельно с загрузкой шапки и словарей
+const data = Promise.all([api('GET', '/api/slides'), api('GET', '/api/listings?per_page=6')]);
+data.catch(() => {});
 await boot();
 renderQuickSearch();
 try {
-  const [s, f] = await Promise.all([api('GET', '/api/slides'), api('GET', '/api/listings?per_page=6')]);
+  const [s, f] = await data;
   slides = s.items;
   featured = f.items;
   useFallback = slides.length === 0;
