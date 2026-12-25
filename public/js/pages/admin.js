@@ -148,10 +148,29 @@ function evWho(x) {
 }
 const evDate = (d) => (d ? fmtDate(d, { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
+async function loadVisitStats() {
+  const box = $('#visit-stats');
+  if (!box) return;
+  try {
+    const s = await api('GET', '/api/admin/stats/visits');
+    const item = (label, value, extra = '') => `<div class="visit-stat"><dt>${esc(label)}</dt><dd>${esc(value)}${extra}</dd></div>`;
+    box.innerHTML = `<h2 class="visit-stats-title" title="${esc(t('st.hint'))}">${esc(t('st.title'))}</h2>
+      <dl class="visit-stats-row">
+        ${item(t('st.anon'), s.anonymous_today)}
+        ${item(t('st.reg'), s.registered_today, ` <small class="muted">· ${esc(t('st.total'))} ${esc(s.registered_total)}</small>`)}
+        ${item(t('st.new'), s.new_today)}
+      </dl>
+      <p class="muted small">${esc(s.views_today)} ${esc(t('st.views'))} · ${esc(t('st.hint'))}</p>`;
+  } catch (err) {
+    box.innerHTML = `<p class="form-error">${esc(err.message)}</p>`;
+  }
+}
+
 async function renderEvents() {
   const p = $('#p-events');
   if (!$('#ev-layout', p)) {
-    p.innerHTML = `<div class="logs-layout" id="ev-layout">
+    p.innerHTML = `<section class="visit-stats" id="visit-stats" aria-live="polite"></section>
+    <div class="logs-layout" id="ev-layout">
       <aside class="ev-side">
         <form id="evu-filter" class="ev-side-filter">
           <input class="input" type="search" name="q" placeholder="${esc(t('ev.find_user'))}" aria-label="${esc(t('ev.find_user'))}" value="${esc(evUsers.q)}">
@@ -168,7 +187,7 @@ async function renderEvents() {
     uf.addEventListener('submit', (e) => e.preventDefault());
     $('#ev-upager', p).addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b && !b.disabled) { evUsers.page = Number(b.dataset.p); loadEvUsers(); } });
   }
-  await Promise.all([loadEvUsers(), loadEvents()]);
+  await Promise.all([loadVisitStats(), loadEvUsers(), loadEvents()]);
 }
 
 function pager(r) {

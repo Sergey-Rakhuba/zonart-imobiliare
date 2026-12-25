@@ -476,6 +476,14 @@ test('журнал событий в админке: история каждог
   await expect(page).toHaveURL(/admin\.html/);
   await page.getByRole('tab', { name: 'Журнал событий' }).click();
   await expect(page.getByRole('heading', { name: 'Все события' })).toBeVisible();
+  // вверху — строка посещаемости за сегодня
+  const stats = page.locator('#visit-stats');
+  await expect(stats.getByRole('heading', { name: 'Статистика посещаемости за сегодня' })).toBeVisible();
+  for (const label of ['Анонимные пользователи', 'Зарегистрированные пользователи', 'Новых пользователей за сегодня']) {
+    await expect(stats.locator('dt', { hasText: label })).toBeVisible();
+  }
+  await expect(stats.locator('dd').nth(1)).toHaveText(/^[1-9]\d* · всего \d+$/); // агент и админ сегодня заходили
+  if (process.env.SHOT_DIR) await stats.screenshot({ path: `${process.env.SHOT_DIR}/stats-${isMobile ? 'mobile' : 'desktop'}.png` });
   await page.getByPlaceholder('Имя или email').fill('agent@zonart');
   await page.locator('#ev-users').getByRole('button', { name: /Elena Rusu/ }).click();
   await expect(page.getByRole('heading', { name: 'Elena Rusu' })).toBeVisible();

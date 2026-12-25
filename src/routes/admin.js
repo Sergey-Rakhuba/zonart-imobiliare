@@ -12,6 +12,7 @@ import { listMigrations } from '../lib/migrate.js';
 import { createBackup, backupName, TABLES } from '../lib/backup.js';
 import { requireRole } from '../middleware/security.js';
 import { config } from '../config.js';
+import { visitStats } from '../lib/visits.js';
 import {
   botToken, getSetting, setSetting, getMe, pollUpdates, sendText, isPublicUrl, escapeHtml, TelegramError,
 } from '../lib/telegram.js';
@@ -21,6 +22,11 @@ router.use(requireRole('admin'));
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PHOTO_BYTES, files: 1 } });
 const ROLES = ['user', 'agent', 'admin', 'director'];
+
+// ---------- Посещаемость ----------
+router.get('/stats/visits', async (_req, res, next) => {
+  try { res.json(await visitStats()); } catch (err) { next(err); }
+});
 
 // ---------- Пользователи ----------
 

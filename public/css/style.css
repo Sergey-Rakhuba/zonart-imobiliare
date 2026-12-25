@@ -923,3 +923,21 @@ html.is-leaving .site-main { opacity: 0; transform: translateY(-6px); transition
 
 /* Узкие телефоны (360 px): счётчик слайдов прячем, чтобы стрелки не сжимались */
 @media (max-width: 380px) { .hero-count { display: none; } }
+
+/* Админка → журнал событий: строка статистики посещаемости */
+.visit-stats { margin-bottom: 20px; padding: 16px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.visit-stats-title { font-size: 1.05rem; margin: 0 0 10px; }
+.visit-stats-row { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0 0 8px; }
+.visit-stat { display: flex; align-items: baseline; gap: 8px; }
+.visit-stat dt { color: var(--text-2); }
+.visit-stat dt::after { content: ' —'; }
+.visit-stat dd { margin: 0; font-weight: 700; font-size: 1.25rem; color: var(--gold); font-variant-numeric: tabular-nums; }
+.visit-stat dd small { font-weight: 400; font-size: .8rem; }
+.visit-stats p { margin: 0; }
+.visit-stat dd { white-space: nowrap; }
+@media (max-width: 600px) {
+  .visit-stats { padding: 14px 16px; }
+  .visit-stats-row { flex-direction: column; gap: 6px; }
+  .visit-stat { justify-content: space-between; gap: 12px; }
+  .visit-stat dt::after { content: none; }
+}

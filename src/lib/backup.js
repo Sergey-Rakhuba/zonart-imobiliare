@@ -2,7 +2,7 @@ import zlib from 'node:zlib';
 
 export const TABLES = [
   'schema_migrations', 'users', 'listings', 'listing_photos', 'leads', 'calendar_events', 'event_reschedules',
-  'favorites', 'cart_items', 'listing_views', 'purchases', 'contact_messages', 'site_texts', 'slides', 'audit_logs',
+  'favorites', 'cart_items', 'listing_views', 'purchases', 'contact_messages', 'site_texts', 'slides', 'audit_logs', 'site_visits',
 ];
 
 /**

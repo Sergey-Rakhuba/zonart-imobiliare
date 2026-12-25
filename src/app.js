@@ -16,6 +16,7 @@ import { router as agentRouter } from './routes/agent.js';
 import { router as adminRouter } from './routes/admin.js';
 import { router as logsRouter } from './routes/logs.js';
 import { listingMeta, pageMeta, robots, sitemap } from './lib/og.js';
+import { trackVisits } from './lib/visits.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const nm = (p) => path.join(root, 'node_modules', p);
@@ -102,6 +103,8 @@ export function createApp() {
     res.set('Cache-Control', 'no-store');
     next();
   });
+  // Посещаемость: только страницы, которые посетителю действительно отдаются
+  app.use(trackVisits({ skipBots: !config.isTest }));
   // Превью ссылки на объявление в Telegram / Facebook / WhatsApp / Viber (og:title, og:image)
   app.get(['/listing.html', '/listing'], listingMeta(path.join(root, 'public', 'listing.html')));
   app.use(pageMeta(path.join(root, 'public')));
